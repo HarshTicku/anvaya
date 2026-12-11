@@ -198,6 +198,12 @@ export default function Dashboard() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [editing, setEditing] = useState<Patient | null>(null);
   const [tick, setTick] = useState(0);
+  // Set in the browser: the server pre-renders this page once at build time, so a date computed during
+  // render would show the build day forever.
+  const [todayLabel, setTodayLabel] = useState("");
+  useEffect(() => {
+    setTodayLabel(new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }));
+  }, []);
   const refresh = useCallback(() => {
     getPatients().then(setPatients).catch(() => {});
     getAlerts().then(setAlerts).catch(() => {});
@@ -233,9 +239,7 @@ export default function Dashboard() {
         <header className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Family dashboard</h1>
-            <p suppressHydrationWarning className="mt-1 text-sm text-zinc-500">
-              {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
-            </p>
+            <p className="mt-1 h-5 text-sm text-zinc-500">{todayLabel}</p>
           </div>
         </header>
 

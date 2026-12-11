@@ -2,6 +2,7 @@
 // clicks and coughs are ignored) with an energy fallback, barge-in, 16 kHz WAV encoding, and
 // playback of server TTS (or browser speechSynthesis when the server has no voice).
 import { BCP47 } from "./api";
+import { speechChunks } from "./speechText";
 
 export type ListenResult = { kind: "speech"; wav: Blob; ms: number; score: number } | { kind: "silence" } | { kind: "noisy" };
 
@@ -157,16 +158,21 @@ export class VoiceIO {
         a.onerror = done;
         a.play().catch(done);
       } else if ("speechSynthesis" in window) {
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = BCP47[lang] || "hi-IN";
+        const parts = speechChunks(text); // one utterance per sentence, punctuation out (see speechText.ts)
+        if (!parts.length) { done(); return; }
+        const tag = BCP47[lang] || "hi-IN";
         const voices = speechSynthesis.getVoices();
-        const v = voices.find((x) => x.lang === u.lang) || voices.find((x) => x.lang.startsWith(lang));
-        if (v) u.voice = v;
-        u.rate = 0.92;
-        u.onend = done;
-        u.onerror = done;
+        const v = voices.find((x) => x.lang === tag) || voices.find((x) => x.lang.startsWith(lang));
         speechSynthesis.cancel();
-        speechSynthesis.speak(u);
+        parts.forEach((p, i) => {
+          const u = new SpeechSynthesisUtterance(p);
+          u.lang = tag;
+          if (v) u.voice = v;
+          u.rate = 0.92;
+          if (i === parts.length - 1) u.onend = done;
+          u.onerror = done;
+          speechSynthesis.speak(u);
+        });
         // Safety net: some voices never fire onend
         setTimeout(done, Math.max(4000, text.length * 120));
       } else done();
