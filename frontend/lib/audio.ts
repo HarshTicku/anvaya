@@ -2,7 +2,7 @@
 // clicks and coughs are ignored) with an energy fallback, barge-in, 16 kHz WAV encoding, and
 // playback of server TTS (or browser speechSynthesis when the server has no voice).
 import { BCP47 } from "./api";
-import { speechChunks } from "./speechText";
+import { pickVoice, speechChunks } from "./speechText";
 
 export type ListenResult = { kind: "speech"; wav: Blob; ms: number; score: number } | { kind: "silence" } | { kind: "noisy" };
 
@@ -161,8 +161,7 @@ export class VoiceIO {
         const parts = speechChunks(text); // one utterance per sentence, punctuation out (see speechText.ts)
         if (!parts.length) { done(); return; }
         const tag = BCP47[lang] || "hi-IN";
-        const voices = speechSynthesis.getVoices();
-        const v = voices.find((x) => x.lang === tag) || voices.find((x) => x.lang.startsWith(lang));
+        const v = pickVoice(speechSynthesis.getVoices(), tag, lang);
         speechSynthesis.cancel();
         parts.forEach((p, i) => {
           const u = new SpeechSynthesisUtterance(p);

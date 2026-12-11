@@ -18,3 +18,18 @@ export function speechChunks(text: string): string[] {
     )
     .filter(Boolean);
 }
+
+type VoiceLike = { name: string; lang: string; localService: boolean };
+
+/** The most natural browser voice for a language. The built-in compact voices (macOS "Lekha",
+ *  "Vani") sound robotic; Chrome's online "Google हिन्दी" and downloaded Premium/Enhanced/Neural
+ *  voices sound far more human, so those come first. */
+export function pickVoice<V extends VoiceLike>(voices: V[], tag: string, lang: string): V | undefined {
+  const norm = (l: string) => l.replace("_", "-").toLowerCase();
+  const exact = voices.filter((x) => norm(x.lang) === tag.toLowerCase());
+  let pool = exact.length ? exact : voices.filter((x) => norm(x.lang).startsWith(lang));
+  if (!pool.length && lang === "mr") pool = voices.filter((x) => norm(x.lang).startsWith("hi")); // no Marathi voice: Hindi reads it far better than English
+  const score = (x: V) =>
+    (/premium|enhanced|neural|natural/i.test(x.name) ? 4 : 0) + (/google|microsoft/i.test(x.name) ? 2 : 0) + (x.localService ? 0 : 1);
+  return [...pool].sort((a, b) => score(b) - score(a))[0];
+}
