@@ -4,7 +4,7 @@ Date: 2026-12-10 · Finale: **13 Dec 2026, live stage demo**.
 Builds on the prototype (`docs/superpowers/specs/2026-11-30-anvaya-design.md`, brief at `docs/brief.md`).
 Work is done by coding agents, so calendar days are not the constraint; **demo reliability is**.
 
-**Status update (12 Dec):** the finale is tomorrow. All of Harsh's finale branches (team CLAUDE.md + CI, pill-count
+**Current state:** all of Harsh's finale branches (team CLAUDE.md + CI, pill-count
 check + insights, offline keyword fallback, accuracy eval + red-flag fixes, dashboard date, browser voice) and the review
 fixes are merged to `main` (PRs #7–#9); CI is green; Vercel now deploys `frontend/` from `main` and Render deploys the
 backend from `main`. **Work for this design branches off `main`** (branch `ayush/finale-phone`) and merges back to `main`.
@@ -34,7 +34,7 @@ The stage moment, in order:
 - G4. **Family alerts on WhatsApp** for every alert (Twilio WhatsApp sandbox), and an **automated voice call to the caregiver for URGENT (red) alerts**.
 - G5. **Projector view**: a full-screen live-call page readable from the back of a hall.
 - G6. **Stage-proofing**: always-on backend, browser phone kept as a working backup, tested with phone-quality audio and crowd noise, dry run on a mobile hotspot.
-- G7. Remove the uncommitted `TEMP-LOG` debug code (or turn it into proper, env-gated per-turn timing logs — builder's call).
+- G7. Per-turn timing log (STT / understanding / TTS ms per turn), env-gated, for both browser and phone calls (the old uncommitted `TEMP-LOG` hack never reached `main`).
 
 **Non-goals**
 - Inbound phone calls (patient dials Anvaya's number). "Call Anvaya" stays in the browser phone. (Nice-to-have only if everything else is done.)
@@ -50,7 +50,7 @@ The stage moment, in order:
 ## 3. Constraints and facts
 
 - **Twilio account must be upgraded (paid; a ~$20 top-up is enough) and India enabled under Voice geographic permissions**. Trial accounts play "You have a trial account…" and require a keypress before the call connects, and can only dial verified numbers. Outbound to Indian mobiles works from a Twilio number; caller ID will be foreign. Indian DND rarely blocks voice from international numbers, but test with the exact stage SIMs.
-- **WhatsApp sandbox**: every recipient phone must send `join <code>` to the sandbox number first, and free-form messages are only delivered within 24 h of the recipient's last message to the sandbox. → Each caregiver phone used on stage must message the sandbox on the morning of 13 Dec (put this in the runbook).
+- **WhatsApp sandbox**: every recipient phone must send `join <code>` to the sandbox number first, and free-form messages are only delivered within 24 h of the recipient's last message to the sandbox. → Each caregiver phone used on stage must message the sandbox on the morning of the demo (put this in the runbook).
 - Media Streams audio: 8 kHz μ-law mono, 20 ms frames, base64 in JSON over WebSocket; outbound audio sent the same way; `clear` message flushes queued audio (used for barge-in); `mark` messages tell us when playback finished.
 - Twilio needs a public HTTPS/WSS URL for webhooks and the stream. Hosting must allow long-lived WebSockets and must not sleep. Local development uses a tunnel (cloudflared or ngrok).
 - Sarvam STT accepts WAV; feed it 16 kHz (upsampled from 8 kHz) or 8 kHz — builder to measure which transcribes phone audio better. Sarvam TTS can return 8 kHz; otherwise resample. TTS disk cache key must include the output format.
@@ -76,7 +76,7 @@ Extract the body of `POST /calls/{cid}/turn` (`backend/app/routers/calls.py`: am
 
 ### 5.2 Phone call flow (Twilio)
 - **Placing a call**: `services/telephony.py: place_call(call)` → Twilio REST `calls.create(to=patient.phone, from=TWILIO_NUMBER, url=<API>/twilio/voice?call_id=…, status_callback=<API>/twilio/status?call_id=…, status_callback_event=[initiated, ringing, answered, completed], timeout=45, machine_detection` off). Store Twilio `CallSid` on `Call` (new column `twilio_sid`) and `channel = "phone"|"browser"`.
-- **`POST /twilio/voice`** (answered) → TwiML `<Connect><Stream url="wss://<API>/twilio/stream?call_id=…"/></Connect>`. Validate Twilio request signatures on all `/twilio/*` webhooks.
+- **`POST /twilio/voice`** (answered) → TwiML `<Connect><Stream url="wss://<API>/twilio/stream?call_id=…"/></Connect>`. Validate Twilio request signatures on all `/twilio/*` webhooks when `TWILIO_AUTH_TOKEN` is set.
 - **`POST /twilio/status`** → `no-answer | busy | failed | canceled` → `retries.register_miss(db, call, outcome=<twilio status>)`; `completed` while our call is still `in_progress` → mark completed, outcome `hung_up` (same as browser End call).
 - **`WS /twilio/stream`** → a `PhoneSession` per call (asyncio): on `start`, mark call `in_progress`, supersede other ringing calls for the patient (as `/accept` does), run the start turn, speak it. Then loop: inbound frames → listener (5.3) → on utterance: play an ack from the cached ack set (same rule as browser: only if speech ≥ 600 ms), run `run_turn` in a worker thread, stream the reply, listen again. On `ended`: hang up via Twilio REST after the goodbye audio's `mark` arrives. On WebSocket close/stop: end the call like `/end`.
 - Silence (8 s) and noisy-room events map to the same `event="silence" | "noisy"` turns the browser sends.
@@ -108,7 +108,7 @@ A pure, unit-testable state machine fed 20 ms frames: loudness + Silero VAD (pyt
 ### 5.7 Data and config
 - `calls`: `channel`, `twilio_sid`. `patients`: `call_channel`. `alerts`: `notified_at`, `notify_log`. Add with the existing startup create/migrate approach (builder checks how the app currently migrates; Supabase has live data).
 - **Real phone numbers never in the repo**: seed reads `DEMO_PATIENT_PHONE`, `DEMO_CAREGIVER_PHONE` (and per-patient overrides) from env; otherwise numbers are editable in the dashboard.
-- New env: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `TWILIO_WHATSAPP_FROM` (sandbox number), `PUBLIC_API_URL` (for webhooks/stream URL), `PHONE_BARGE_IN`. Without Twilio keys everything falls back to today's browser behaviour (`docker compose up` still works keyless). `/health/providers` reports telephony + WhatsApp readiness.
+- New env: `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY_SID` + `TWILIO_API_KEY_SECRET` (the user has an API key pair), `TWILIO_AUTH_TOKEN` (optional: only for webhook signature checks), `TWILIO_FROM_NUMBER`, `TWILIO_WHATSAPP_FROM` (sandbox number), `PUBLIC_API_URL` (for webhooks/stream URL), `PHONE_BARGE_IN`. Without Twilio keys everything falls back to today's browser behaviour (`docker compose up` still works keyless). `/health/providers` reports telephony + WhatsApp readiness.
 
 ### 5.8 Stage-proofing
 - Always-on Render instance; warm TTS cache on startup already exists — extend warm-up to the 8 kHz phone format and the `caregiver_urgent` lines.
@@ -118,7 +118,7 @@ A pure, unit-testable state machine fed 20 ms frames: loudness + Silero VAD (pyt
 
 ## 5.9 Decisions from the builder check (my calls — user to confirm while reading)
 - **Re-arming a slot**: editing a slot's time on the dashboard re-arms that slot for today if the new time is still ahead, even if a call for that slot already happened today (rehearsals must not block the stage ring). The runbook also says: rehearse with Ring now, or re-set the time.
-- **Option B trigger**: if the Media Streams path has not passed the full Hindi demo script on a real phone 3 times in a row by end of 11 Dec, build B (`<Play>`/`<Record>`) as the phone path for the stage and keep A as a stretch goal. Decided by whoever runs the build, reported to the user.
+- **Option B trigger**: if the Media Streams path cannot pass the full Hindi demo script on a real phone 3 times in a row, build B (`<Play>`/`<Record>`) as the phone path for the stage and keep A as a stretch goal. Decided by whoever runs the build, reported to the user.
 - **Channel exclusivity**: a call for a phone-channel patient is never returned by `/incoming` (no two devices answer the same call). Flipping a patient's channel hangs up any ringing or live Twilio call for them (REST hang-up, outcome `switched_channel`, not counted as a miss) so the browser phone can take over.
 - **No overlapping calls**: while a patient has a call `in_progress` (or a phone call ringing), due slot calls and retries wait until it ends; waiting is not a miss.
 - **WhatsApp link**: no dashboard link in WhatsApp messages (there is no login, and the dashboard would be open to anyone with the link). Message text only.
