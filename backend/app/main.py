@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.db import SessionLocal, init_db
-from app.routers import alerts, calls, health, patients, reports
+from app.routers import alerts, calls, health, live, patients, reports, twilio, twilio_stream
 
 
 @asynccontextmanager
@@ -16,7 +16,10 @@ async def lifespan(app: FastAPI):
         seed(db)
     from app.services import warmup
     warmup.start()
+    from app.services import scheduler_loop
+    scheduler_loop.start(app)
     yield
+    scheduler_loop.stop()
 
 
 app = FastAPI(title="Anvaya API", lifespan=lifespan)
@@ -29,3 +32,6 @@ app.include_router(patients.router)
 app.include_router(alerts.router)
 app.include_router(calls.router)
 app.include_router(reports.router)
+app.include_router(live.router)
+app.include_router(twilio.router)
+app.include_router(twilio_stream.router)

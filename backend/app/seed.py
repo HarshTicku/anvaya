@@ -13,6 +13,24 @@ def _dt(d, hhmm: str, plus_min: int = 0) -> datetime:
 
 
 def seed(db) -> None:
+    _seed_demo(db)
+    _apply_demo_phones(db)
+
+
+def _apply_demo_phones(db) -> None:
+    """Real stage numbers come from env (DEMO_PATIENT_PHONE / DEMO_CAREGIVER_PHONE), never from git."""
+    from app.config import settings
+    kamla = db.query(Patient).filter_by(name="Kamla Sharma").first()
+    if not kamla:
+        return
+    if settings.demo_patient_phone:
+        kamla.phone, kamla.call_channel = settings.demo_patient_phone, "phone"
+    if settings.demo_caregiver_phone and kamla.caregivers:
+        kamla.caregivers[0].phone = settings.demo_caregiver_phone
+    db.commit()
+
+
+def _seed_demo(db) -> None:
     if db.query(Patient).first():
         return
     rng = random.Random(42)

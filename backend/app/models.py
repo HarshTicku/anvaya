@@ -18,6 +18,7 @@ class Patient(Base):
     conditions: Mapped[list] = mapped_column(JSON, default=list)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)  # doctor's instructions after a visit
     call_times: Mapped[dict] = mapped_column(JSON, default=lambda: {"morning": "08:00", "evening": "20:00"})
+    call_channel: Mapped[str] = mapped_column(String(10), default="browser")  # browser | phone (real Twilio call)
     limits: Mapped[dict] = mapped_column(
         JSON, default=lambda: {"sugar_max": 250, "sugar_min": 70, "bp_sys_max": 160, "bp_sys_min": 90}
     )
@@ -75,6 +76,8 @@ class Call(Base):
     transcript: Mapped[list] = mapped_column(JSON, default=list)
     outcome: Mapped[str | None] = mapped_column(String(40), nullable=True)
     audio_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    channel: Mapped[str] = mapped_column(String(10), default="browser")  # browser | phone
+    twilio_sid: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class DoseEvent(Base):
@@ -126,3 +129,5 @@ class Alert(Base):
     message: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime)
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    notify_log: Mapped[list] = mapped_column(JSON, default=list)  # [{channel, to, status, sid|error}]
