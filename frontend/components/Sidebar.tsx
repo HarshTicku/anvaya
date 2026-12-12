@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { useApp } from "@/lib/store";
-import Orb from "@/components/voice/Orb";
+import PetalVoice from "@/components/voice/PetalVoice";
 
 type Item = { href: string; label: string; icon: JSX.Element; badge?: "alerts" };
 
@@ -113,7 +113,7 @@ export default function Sidebar() {
       <button onClick={() => ask()} title="Ask Anvaya (⌘K)" aria-label="Ask Anvaya"
         className="group flex shrink-0 flex-col items-center gap-1 px-2 lg:mt-auto lg:mb-5">
         <span className="relative grid h-12 w-12 place-items-center rounded-full bg-ink shadow-lift ring-4 ring-white/25 transition-transform group-hover:scale-110 group-active:scale-95">
-          <Orb state="idle" size={30} />
+          <PetalVoice state="idle" size={42} />
           <span className="absolute -right-1 -top-1 grid h-[18px] place-items-center rounded-full bg-white px-1 text-[9px] font-extrabold text-ink shadow-soft">⌘K</span>
         </span>
         <span className="hidden text-[10.5px] font-bold text-white lg:block">Ask</span>

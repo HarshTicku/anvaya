@@ -12,6 +12,7 @@ import { browserSttAvailable, recognizeOnce } from "@/lib/browserSpeech";
 import Icon from "@/components/Icon";
 import { Logo } from "@/components/Sidebar";
 import Orb, { type OrbState } from "@/components/voice/Orb";
+import PetalVoice from "@/components/voice/PetalVoice";
 
 type Phase = "idle" | "ringing" | "connecting" | "in_call" | "ended";
 type Mode = "speaking" | "listening" | "thinking";
@@ -292,7 +293,7 @@ export default function CallPage({ params }: { params: { id: string } }) {
 
       {phase === "connecting" && (
         <section className="relative flex flex-1 flex-col items-center justify-center gap-6">
-          <Orb state="thinking" size={140} />
+          <PetalVoice state="thinking" size={150} />
           <span className="text-[30px] font-bold text-white/80">Connecting…</span>
         </section>
       )}
@@ -313,11 +314,7 @@ export default function CallPage({ params }: { params: { id: string } }) {
             </AnimatePresence>
 
             <div className="mt-8 flex flex-col items-center gap-4">
-              <Orb state={orb} level={level} size={120}>
-                {mode === "thinking"
-                  ? <span className="flex gap-1.5">{[0, 1, 2].map((d) => <motion.span key={d} animate={{ y: [0, -6, 0] }} transition={{ repeat: Infinity, duration: 0.8, delay: d * 0.15 }} className="h-2.5 w-2.5 rounded-full bg-white" />)}</span>
-                  : <Icon name={mode === "listening" ? "mic" : "volume"} size={38} strokeWidth={1.75} />}
-              </Orb>
+              <PetalVoice state={orb} level={level} size={150} />
               <div className={`rounded-full px-5 py-2 text-[19px] font-semibold ${mode === "listening" ? "bg-brand text-ink" : "bg-white/[0.07] text-white/80"}`}>{MODE_LABEL[mode]}</div>
             </div>
           </div>

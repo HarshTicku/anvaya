@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import Icon from "@/components/Icon";
 import { Logo } from "@/components/Sidebar";
+import AskShowcase from "@/components/home/AskShowcase";
 import PhoneCall from "@/components/home/PhoneCall";
 import { Emoji, Marquee, Reveal, RotatingWord, SpotCard, Ticker } from "@/components/home/fx";
 import { getPatients, LANG_NAME, type Patient } from "@/lib/api";
@@ -29,6 +30,7 @@ const STEPS = [
   { time: "8:01", emoji: "speaking_head", title: "She just talks", body: "Hindi, Hinglish or a mix. No buttons, no app, no typing." },
   { time: "8:02", emoji: "brain", title: "Every answer is understood", body: "Taken, missed, why, and symptoms. Red flags use fixed rules." },
   { time: "8:03", emoji: "green_heart", title: "The family knows", body: "Rohan gets a WhatsApp. A red flag rings his phone." },
+  { time: "Anytime", emoji: "ear", title: "Rohan just asks", body: "“How was Maa this week?” Anvaya answers out loud, and can change the plan." },
   { time: "Next visit", emoji: "spiral_calendar", title: "The doctor sees 30 days", body: "One page of doses, reasons and her own words." },
 ];
 
@@ -126,7 +128,7 @@ export default function Home() {
             <motion.p initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6, duration: 0.6 }}
               className="mt-6 max-w-xl text-[16px] leading-relaxed text-white/65">
               Anvaya calls older patients in their own language, checks each medicine by name and look, notes why a dose
-              was missed, and tells their family the same day. Patients only speak.
+              was missed, and tells their family the same day. Patients only speak, and the family can simply ask.
             </motion.p>
 
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75, duration: 0.6 }} className="mt-8 flex flex-wrap gap-3">
@@ -146,7 +148,7 @@ export default function Home() {
             </motion.div>
 
             <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2">
-              {["Any phone, no app", "Hindi · Tamil · Marathi · English", "Family on WhatsApp"].map((t, i) => (
+              {["Any phone, no app", "Hindi · Tamil · Marathi · English", "Family on WhatsApp", "Family asks by voice"].map((t, i) => (
                 <motion.span key={t} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.95 + i * 0.1 }}
                   className="flex items-center gap-1.5 text-[12.5px] font-medium text-white/55">
                   <span className="grid h-4 w-4 place-items-center rounded-full bg-brand/20 text-brand"><Icon name="check" size={10} /></span>{t}
@@ -221,8 +223,8 @@ export default function Home() {
       {/* ───────────── A morning ───────────── */}
       <section>
         <SectionTitle eyebrow="A morning with Anvaya" title="Three minutes. Everyone knows." sub="What happens between the phone ringing and the family's phone buzzing." />
-        <div className="relative grid gap-6 lg:grid-cols-5 lg:gap-4">
-          <div aria-hidden className="absolute left-[10%] right-[10%] top-[44px] hidden h-[3px] rounded-full bg-zinc-200 lg:block">
+        <div className="relative grid gap-6 lg:grid-cols-6 lg:gap-4">
+          <div aria-hidden className="absolute left-[8%] right-[8%] top-[44px] hidden h-[3px] rounded-full bg-zinc-200 lg:block">
             <motion.div initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 1.8, ease: EASE }}
               className="h-full origin-left rounded-full bg-gradient-to-r from-brand-300 via-brand to-brand-500" />
           </div>
@@ -281,7 +283,7 @@ export default function Home() {
           <Reveal delay={0.08}><SpotCard className="h-full p-6">
             <DoseBars />
             <div className="mt-4 flex items-center gap-2 text-[18px] font-bold"><Emoji name="spiral_calendar" size={28} />A report for the doctor</div>
-            <p className="mt-1.5 text-[13.5px] leading-relaxed text-zinc-500">30 days of doses, reasons, symptoms and the patient&apos;s own words, on one page.</p>
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-zinc-500">30 days of doses, reasons, symptoms and the patient&apos;s own words, on one page. Or press play and hear it.</p>
           </SpotCard></Reveal>
 
           <Reveal delay={0.16}><SpotCard dark className="h-full p-6">
@@ -309,6 +311,9 @@ export default function Home() {
           </SpotCard></Reveal>
         </div>
       </section>
+
+      {/* ───────────── For the family: just ask ───────────── */}
+      <Reveal><AskShowcase /></Reveal>
 
       {/* ───────────── Try it ───────────── */}
       <Reveal>

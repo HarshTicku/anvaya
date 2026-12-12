@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/Icon";
 import { REASON_LABEL } from "@/components/StatusBadge";
 import { Logo } from "@/components/Sidebar";
-import Orb from "@/components/voice/Orb";
+import PetalVoice from "@/components/voice/PetalVoice";
 import { getReport, getVoiceSummary, LANG_NAME, type Report } from "@/lib/api";
 import { VoiceIO } from "@/lib/audio";
 import { wavMs } from "@/lib/wav";
@@ -103,7 +103,7 @@ export default function ReportPage({ params }: { params: { id: string } }) {
     return (
       <main className="grid min-h-screen place-items-center bg-[#f6f7f4]">
         <div className="flex flex-col items-center gap-4 text-[13px] text-zinc-500">
-          {failed ? <>Couldn&apos;t load the report. Is the backend running?</> : <><Orb state="thinking" size={56} />Preparing the report…</>}
+          {failed ? <>Couldn&apos;t load the report. Is the backend running?</> : <><PetalVoice state="thinking" size={72} />Preparing the report…</>}
         </div>
       </main>
     );
@@ -133,7 +133,7 @@ export default function ReportPage({ params }: { params: { id: string } }) {
         </div>
         <button onClick={() => (listen.state === "idle" ? listen.play() : listen.stop())}
           className="group inline-flex h-10 items-center gap-2 rounded-full bg-ink pl-1.5 pr-4 text-[13px] font-bold text-white shadow-lift transition-transform hover:-translate-y-0.5">
-          <Orb state={listen.state === "speaking" ? "speaking" : listen.state === "loading" ? "thinking" : "idle"} size={28} />
+          <PetalVoice state={listen.state === "speaking" ? "speaking" : listen.state === "loading" ? "thinking" : "idle"} size={32} />
           {listen.state === "idle" ? "Hear the month" : "Stop"}
         </button>
         <button onClick={() => window.print()} className="btn-lime h-10 px-4">
@@ -372,7 +372,7 @@ export default function ReportPage({ params }: { params: { id: string } }) {
         {listen.state !== "idle" && (
           <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} transition={{ type: "spring", stiffness: 260, damping: 26 }}
             className="no-print fixed inset-x-0 bottom-5 z-30 mx-auto flex w-[min(760px,calc(100%-24px))] items-center gap-4 rounded-[26px] bg-ink px-4 py-3.5 text-white shadow-2xl ring-1 ring-white/10">
-            <Orb state={listen.state === "speaking" ? "speaking" : "thinking"} size={46} />
+            <PetalVoice state={listen.state === "speaking" ? "speaking" : "thinking"} size={56} />
             <p className="min-w-0 flex-1 text-[14px] font-semibold leading-snug">
               {listen.state === "loading" ? <span className="text-white/50">Getting the month ready…</span>
                 : words.map((w, i) => <span key={i} className={`transition-colors duration-200 ${i < listen.spoken ? "text-white" : "text-white/30"}`}>{w} </span>)}

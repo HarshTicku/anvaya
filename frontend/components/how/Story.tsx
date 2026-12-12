@@ -1,6 +1,6 @@
 "use client";
 // "How it works" as a short film: one answer ("Nahi li… chakkar aata hai") travels from Kamla ji's phone
-// to her son, her dashboard and her doctor. Scenes run on a single timeline, so it can be paused and
+// to her son, her dashboard and her doctor; then her son asks Anvaya back, by voice. Scenes run on a single timeline, so it can be paused and
 // scrubbed like a video. Everything is drawn on a fixed 1000×540 canvas and scaled to fit.
 import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
@@ -8,6 +8,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import Icon from "@/components/Icon";
 import { Logo } from "@/components/Sidebar";
 import { Emoji, Waveform } from "@/components/home/fx";
+import PetalVoice from "@/components/voice/PetalVoice";
+import type { OrbState } from "@/components/voice/Orb";
 
 const W = 1000, H = 540;
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -15,7 +17,7 @@ const clamp = (x: number) => Math.min(1, Math.max(0, x));
 /** Progress of `p` between a and b, 0..1. */
 const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a));
 
-type SceneId = "ring" | "talk" | "listen" | "safety" | "understand" | "reply" | "share" | "end";
+type SceneId = "ring" | "talk" | "listen" | "safety" | "understand" | "reply" | "share" | "ask" | "end";
 const SCENES: { id: SceneId; dur: number; chapter: string; icon: string; title: string; sub: string }[] = [
   { id: "ring", dur: 4800, chapter: "Call", icon: "telephone_receiver", title: "8:00 AM. Kamla ji's phone rings.", sub: "Anvaya calls at the time her family chose. Any phone works. No app." },
   { id: "talk", dur: 5000, chapter: "Talk", icon: "speaking_head", title: "She just talks.", sub: "In Hindi, Tamil, Marathi or English, however she likes to speak." },
@@ -24,6 +26,7 @@ const SCENES: { id: SceneId; dur: number; chapter: string; icon: string; title: 
   { id: "understand", dur: 5200, chapter: "Understand", icon: "brain", title: "Then it understands the answer.", sub: "AI turns her words into a simple note. It never talks to her on its own." },
   { id: "reply", dur: 5400, chapter: "Reply", icon: "pill", title: "The script picks what to say next.", sub: "Every line is written in advance, so Anvaya never diagnoses or changes a dose." },
   { id: "share", dur: 6200, chapter: "Share", icon: "green_heart", title: "Everyone who cares, knows.", sub: "Her son on WhatsApp, the family dashboard, and the doctor's report." },
+  { id: "ask", dur: 7600, chapter: "Ask", icon: "ear", title: "Later, Rohan just asks.", sub: "Anvaya answers out loud from the diary, and changes the plan only after he says yes." },
   { id: "end", dur: 5000, chapter: "Recap", icon: "folded_hands", title: "", sub: "" },
 ];
 const STARTS = SCENES.reduce<number[]>((a, _, i) => [...a, i ? a[i - 1] + SCENES[i - 1].dur : 0], []);
@@ -375,6 +378,95 @@ function Share({ p }: { p: number }) {
   );
 }
 
+/* Rohan asks Anvaya: a spoken weekly summary, then a change that waits for his "haan". */
+const ASK_SUM = "This week Maa took 80% of doses. Amlodipine was missed 4 times, mostly because of a side effect.";
+const ASK_CHANGE = "I'll move the evening call to 9:00 PM. Shall I go ahead?";
+function askState(p: number): OrbState {
+  if (p < 0.08) return "listening";
+  if (p < 0.13) return "thinking";
+  if (p < 0.4) return "speaking";
+  if (p >= 0.46 && p < 0.53) return "listening";
+  if (p >= 0.53 && p < 0.58) return "thinking";
+  if (p >= 0.58 && p < 0.76) return "speaking";
+  if (p >= 0.8 && p < 0.85) return "listening";
+  if (p >= 0.85 && p < 0.89) return "thinking";
+  return "idle";
+}
+function Ask({ p }: { p: number }) {
+  const second = p >= 0.44;
+  const reply = second ? ASK_CHANGE : ASK_SUM;
+  const words = reply.split(" ");
+  const shown = Math.ceil((second ? seg(p, 0.58, 0.74) : seg(p, 0.13, 0.38)) * words.length);
+  const st = askState(p);
+  const saved = p >= 0.89;
+  const bubble = (text: string, key: string) => (
+    <motion.div key={key} initial={{ opacity: 0, x: -14, scale: 0.95 }} animate={{ opacity: 1, x: 0, scale: 1 }} exit={{ opacity: 0, y: -10 }}
+      transition={{ type: "spring", stiffness: 260, damping: 22 }}
+      className="w-fit max-w-[250px] rounded-[20px] rounded-tl-md bg-brand px-4 py-2.5 text-[16px] font-bold leading-snug text-ink shadow-2xl">“{text}”</motion.div>
+  );
+  return (
+    <div className="flex h-full items-center justify-center gap-10">
+      <div className="flex w-[270px] flex-col gap-3">
+        <div className="flex items-center gap-3">
+          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white shadow-2xl"><Image src="/3d/man.png" alt="" width={38} height={38} /></span>
+          <div>
+            <div className="text-[15px] font-bold text-white">Rohan · son</div>
+            <div className="text-[12px] text-white/45">on the family dashboard</div>
+          </div>
+        </div>
+        <AnimatePresence mode="popLayout">
+          {p > 0.01 && !second && bubble("How was Maa this week?", "q1")}
+          {second && bubble("Shaam ka call 9 baje kar do", "q2")}
+          {p >= 0.8 && bubble("Haan", "yes")}
+        </AnimatePresence>
+      </div>
+
+      <div className="flex flex-col items-center">
+        <PetalVoice state={st} level={st === "listening" ? 0.5 + 0.3 * Math.sin(p * 90) : 0} size={170} />
+        <div className="mt-1 text-[12px] font-bold uppercase tracking-[0.16em] text-white/40">Ask Anvaya</div>
+      </div>
+
+      <div className="w-[340px]">
+        <AnimatePresence mode="wait">
+          <motion.div key={second ? "b" : "a"} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.4 }}>
+            {(second ? p >= 0.58 : p >= 0.13) && (
+              <p className="text-[21px] font-bold leading-snug">
+                {words.map((w, j) => <span key={j} className={`transition-colors duration-200 ${j < shown ? "text-white" : "text-white/20"}`}>{w} </span>)}
+              </p>
+            )}
+            {!second && p >= 0.24 && (
+              <Appear show className="mt-4 flex items-center gap-3">
+                <svg viewBox="0 0 60 60" className="h-16 w-16 -rotate-90" aria-hidden>
+                  <circle cx="30" cy="30" r="24" stroke="rgba(255,255,255,0.1)" strokeWidth="6" fill="none" />
+                  <circle cx="30" cy="30" r="24" stroke="#8fd14f" strokeWidth="6" fill="none" strokeLinecap="round" strokeDasharray={150.8}
+                    strokeDashoffset={150.8 * (1 - 0.8 * seg(p, 0.24, 0.34))} />
+                </svg>
+                <div className="flex flex-wrap gap-1.5">
+                  <span className="chip bg-red-400/15 py-1 text-[12px] text-red-200">Amlodipine missed 4×</span>
+                  <span className="chip bg-amber-300/15 py-1 text-[12px] text-amber-200">Dizziness 3×</span>
+                </div>
+              </Appear>
+            )}
+            {second && p >= 0.64 && (
+              <Appear show className="relative mt-4 overflow-hidden rounded-[22px] bg-white/[0.07] p-4 ring-1 ring-white/10">
+                {saved && <motion.div initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.6 }} className="absolute inset-0 origin-left bg-gradient-to-r from-brand/30 to-brand/5" />}
+                <div className="relative flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-white/50">
+                  <Image src="/3d/telephone_receiver.png" alt="" width={18} height={18} />Evening call
+                  {saved && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="ml-auto grid h-6 w-6 place-items-center rounded-full bg-brand text-ink"><Icon name="check" size={13} /></motion.span>}
+                </div>
+                <div className="relative mt-1.5 flex items-center gap-3 text-[24px] font-extrabold">
+                  <span className="text-white/35 line-through">8:00 PM</span><span className="text-brand">→</span><span className="text-brand">9:00 PM</span>
+                </div>
+                <div className="relative mt-1 text-[12.5px] text-white/50">{saved ? "Saved. He can undo it any time." : "Waiting for his yes…"}</div>
+              </Appear>
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}
+
 function End({ p, onReplay, onDiagram }: { p: number; onReplay: () => void; onDiagram: () => void }) {
   const lines = ["Three minutes.", "No app.", "Everyone knows."];
   return (
@@ -467,6 +559,7 @@ export default function Story({ onDiagram }: { onDiagram: () => void }) {
       case "understand": return <Understand p={p} />;
       case "reply": return <Reply p={p} />;
       case "share": return <Share p={p} />;
+      case "ask": return <Ask p={p} />;
       default: return <End p={p} onReplay={() => seek(0)} onDiagram={onDiagram} />;
     }
   })();

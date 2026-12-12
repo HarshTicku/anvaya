@@ -130,3 +130,27 @@ def test_ask_summary_and_unclear(client, kamla):
 def test_ask_audio_without_stt_is_424(client, kamla):
     r = client.post(f"/assistant/{kamla.id}/ask", files={"audio": ("a.wav", b"RIFF0000WAVE", "audio/wav")})
     assert r.status_code == 424
+
+
+def test_ring_now_is_asked_as_a_call_not_a_change(client, kamla):
+    r = client.post(f"/assistant/{kamla.id}/ask", data={"text": "abhi call karo", "lang": "en"}).json()
+    assert r["reply"] == "Shall I call Kamla now?"
+    assert r["proposals"][0]["before"] == ""          # nothing is crossed out for an action
+    hi = client.post(f"/assistant/{kamla.id}/ask", data={"text": "abhi call karo", "lang": "hi"}).json()
+    assert hi["reply"] == f"Kya main abhi {kamla.honorific} ko call karoon?"
+
+
+def test_change_and_call_together_call_comes_last(db, kamla):
+    from app.schemas import CareParse
+    amlo = _med(kamla, "Amlodipine")
+    parsed = CareParse(intent="change", confidence=1, actions=[
+        CareAction(kind="ring_now"), CareAction(kind="set_stock", medicine_id=amlo.id, value=30)])
+    r = assistant.respond(db, kamla, parsed, "en")
+    assert [c["action"]["kind"] for c in r["proposals"]] == ["set_stock", "ring_now"]
+    assert r["reply"] == "I'll change Amlodipine stock to 30 tablets, and then call Kamla. Shall I go ahead?"
+
+
+def test_apply_ring_now_says_calling(client, kamla):
+    r = client.post(f"/assistant/{kamla.id}/apply", json={"actions": [{"kind": "ring_now"}], "lang": "en"}).json()
+    assert r["reply"] == "Calling Kamla now."
+    assert r["undo"] == []

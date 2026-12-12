@@ -136,8 +136,9 @@ def describe(p: Patient, a: CareAction, lang: str) -> dict:
     hi = lang == "hi"
     first = p.name.split()[0]
     if a.kind == "set_stock":
-        return {"title": f"{m.brand} stock", "before": f"{m.stock} tablets", "after": f"{a.value} tablets",
-                "say": f"{m.brand} ka stock {a.value} goli" if hi else f"{m.brand} stock to {a.value} tablets"}
+        n = int(a.value)
+        return {"title": f"{m.brand} stock", "before": f"{m.stock} tablets", "after": f"{n} tablets",
+                "say": f"{m.brand} ka stock {n} goli" if hi else f"{m.brand} stock to {n} tablets"}
     if a.kind == "add_stock":
         return {"title": f"{m.brand} refill", "before": f"{m.stock} tablets", "after": f"{m.stock + int(a.value)} tablets",
                 "say": f"{m.brand} mein {int(a.value)} goli aur" if hi else f"add {int(a.value)} {m.brand} tablets"}
@@ -168,9 +169,9 @@ def describe(p: Patient, a: CareAction, lang: str) -> dict:
         old = (p.limits or {}).get(a.limit)
         return {"title": LIMIT_NAME["en"][a.limit].capitalize(), "before": f"{old:g}" if old is not None else "—",
                 "after": f"{a.value:g}", "say": f"{LIMIT_NAME['hi'][a.limit]} {a.value:g}" if hi else f"{LIMIT_NAME['en'][a.limit]} {a.value:g}"}
-    if a.kind == "ring_now":
-        nc = "Browser phone" if p.call_channel != "phone" else "Their phone"
-        return {"title": f"Call {first} now", "before": nc, "after": "Ringing",
+    if a.kind == "ring_now":  # an action, not a change: no "before"
+        where = f"{first}'s phone" if p.call_channel == "phone" else f"{first}'s browser phone"
+        return {"title": f"Call {first} now", "before": "", "after": f"Rings {where}",
                 "say": f"{p.honorific} ko abhi call" if hi else f"call {first} now"}
     return {"title": a.kind, "before": "", "after": "", "say": a.kind}
 
@@ -179,6 +180,20 @@ def _join(parts: list[str], lang: str) -> str:
     if len(parts) <= 1:
         return "".join(parts)
     return ", ".join(parts[:-1]) + (" aur " if lang == "hi" else " and ") + parts[-1]
+
+
+def _proposal(p: Patient, cards: list[dict], lang: str) -> str:
+    """The question before anything happens. A call is an action, so it isn't described as a change."""
+    ring = any(c["action"]["kind"] == "ring_now" for c in cards)
+    items = _join([c["say"] for c in cards if c["action"]["kind"] != "ring_now"], lang)
+    first = p.name.split()[0]
+    if lang == "hi":
+        if not items:
+            return f"Kya main abhi {p.honorific} ko call karoon?"
+        return f"Main yeh badlav karungi: {items}" + (f", aur phir {p.honorific} ko call karungi" if ring else "") + ". Kar doon?"
+    if not items:
+        return f"Shall I call {first} now?"
+    return f"I'll change {items}" + (f", and then call {first}" if ring else "") + ". Shall I go ahead?"
 
 
 UNCLEAR = {
@@ -194,10 +209,10 @@ def respond(db, p: Patient, parsed: CareParse, lang: str) -> dict:
         s = summary(db, p, parsed.period or "today", lang)
         return {"intent": "summary", "reply": s["text"], "summary": s, "proposals": []}
     if parsed.intent == "change":
-        cards = [{"action": a.model_dump(exclude_none=True), **describe(p, a, lang)} for a in parsed.actions]
-        items = _join([c["say"] for c in cards], lang)
-        reply = f"Main yeh badlav karungi: {items}. Kar doon?" if lang == "hi" else f"I'll change: {items}. Shall I go ahead?"
-        return {"intent": "change", "reply": reply, "proposals": cards}
+        # Changes first, the call last (it runs last too), so the question reads the way it will happen.
+        actions = sorted(parsed.actions, key=lambda a: a.kind == "ring_now")
+        cards = [{"action": a.model_dump(exclude_none=True), **describe(p, a, lang)} for a in actions]
+        return {"intent": "change", "reply": _proposal(p, cards, lang), "proposals": cards}
     if parsed.intent in ("confirm", "cancel"):
         return {"intent": parsed.intent, "reply": "", "proposals": []}
     return {"intent": "unclear", "reply": UNCLEAR[lang], "proposals": []}
@@ -214,7 +229,8 @@ def apply(db, p: Patient, actions: list[CareAction], lang: str) -> dict:
     meds = {m.id: m for m in p.medicines}
     active = {i: m for i, m in meds.items() if m.active}
     done, undo, failed = [], [], []
-    for a in actions:
+    changed, rang = [], False  # what to say afterwards: the changes, then the call
+    for a in sorted(actions, key=lambda x: x.kind == "ring_now"):  # ring last, after any changes
         a = _valid(a, active if a.kind != "restore_medicine" else meds)
         if a is None:
             failed.append("one change no longer fits the current data")
@@ -260,14 +276,22 @@ def apply(db, p: Patient, actions: list[CareAction], lang: str) -> dict:
             except HTTPException as e:
                 failed.append(str(e.detail))
                 continue
+            rang = True
+        if a.kind != "ring_now":
+            changed.append(card["say"])
         done.append(card)
     db.commit()
     db.refresh(p)
-    said = _join([c["say"] for c in done], lang)
+    said = _join(changed, lang)
+    first = p.name.split()[0]
     if lang == "hi":
-        reply = (f"Ho gaya: {said}." if done else "Kuch nahi badla.") + (" Kuch badlav nahi ho paaye." if failed else "")
+        parts = ([f"Ho gaya: {said}."] if said else []) + ([f"{p.honorific} ko call kar rahi hoon."] if rang else [])
+        reply = " ".join(parts) or "Kuch nahi badla."
+        reply += " Kuch badlav nahi ho paaye." if failed else ""
     else:
-        reply = (f"Done: {said}." if done else "Nothing was changed.") + (" Some changes couldn't be made." if failed else "")
+        parts = ([f"Done: {said}."] if said else []) + ([f"Calling {first} now."] if rang else [])
+        reply = " ".join(parts) or "Nothing was changed."
+        reply += " Some changes couldn't be made." if failed else ""
     return {"reply": reply, "done": done, "failed": failed, "undo": [u.model_dump(exclude_none=True) for u in undo]}
 
 

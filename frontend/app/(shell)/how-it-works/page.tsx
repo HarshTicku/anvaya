@@ -5,7 +5,7 @@ import Diagram from "@/components/how/Diagram";
 import Story from "@/components/how/Story";
 
 const VIEWS = [
-  { id: "story", label: "Story", sub: "Watch one answer travel from Kamla ji's phone to her family. Space to pause, arrows to skip." },
+  { id: "story", label: "Story", sub: "Watch one answer travel from Kamla ji's phone to her family, then her son ask Anvaya back. Space to pause, arrows to skip." },
   { id: "diagram", label: "Diagram", sub: "The engine decides every question; AI only reads the answers. Tap a box, or play one answer through the system." },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];

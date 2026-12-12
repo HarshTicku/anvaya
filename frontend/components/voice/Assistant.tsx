@@ -7,7 +7,8 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Icon from "@/components/Icon";
 import { Logo } from "@/components/Sidebar";
-import Orb, { type OrbState } from "./Orb";
+import { type OrbState } from "./Orb";
+import PetalVoice from "./PetalVoice";
 import {
   applyAssistant, askAssistant, getProviders, getVoiceSummary,
   type AskOut, type CareAction, type CareCard, type CareSummary, type Patient,
@@ -71,8 +72,10 @@ function ChangeCard({ c, state, i }: { c: CareCard; state: CardsState; i: number
         </span>
       </div>
       <div className="relative mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[18px] font-extrabold">
-        <span className="text-white/35 line-through decoration-white/25">{c.before}</span>
-        <motion.span animate={state === "proposed" ? { x: [0, 4, 0] } : {}} transition={{ repeat: Infinity, duration: 1.4 }} className="text-brand">→</motion.span>
+        {c.before && <>
+          <span className="text-white/35 line-through decoration-white/25">{c.before}</span>
+          <motion.span animate={state === "proposed" ? { x: [0, 4, 0] } : {}} transition={{ repeat: Infinity, duration: 1.4 }} className="text-brand">→</motion.span>
+        </>}
         <span className={state === "undone" ? "text-white/40" : "text-brand"}>{c.after}</span>
       </div>
       {c.warn && state === "proposed" && (
@@ -363,6 +366,7 @@ export default function Assistant({ request, patient, patients, onPatient, onClo
   const first = patient.name.split(" ")[0];
   const STATE: Record<OrbState, string> = { idle: "Tap to talk", listening: "Listening…", thinking: "Thinking…", speaking: "Speaking… tap to stop" };
   const empty = !reply && !cards.length && !summary;
+  const onlyCall = cards.length > 0 && cards.every((c) => c.action.kind === "ring_now"); // an action, not a change
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
@@ -411,12 +415,7 @@ export default function Assistant({ request, patient, patients, onPatient, onClo
         <div className="relative grid min-h-0 flex-1 gap-6 overflow-y-auto px-6 py-5 scroll-thin lg:grid-cols-[290px_minmax(0,1fr)]">
           <div className="flex flex-col items-center text-center">
             <button onClick={toggleTalk} aria-label={orb === "idle" ? "Talk to Anvaya" : "Stop"} className="rounded-full outline-none focus-visible:ring-4 focus-visible:ring-brand/40">
-              <Orb state={orb} level={level} size={168}>
-                <span className="drop-shadow">
-                  {orb === "listening" ? <Icon name="mic" size={34} /> : orb === "thinking" ? <span className="flex gap-1.5">{[0, 1, 2].map((d) => <motion.span key={d} animate={{ y: [0, -6, 0] }} transition={{ repeat: Infinity, duration: 0.8, delay: d * 0.15 }} className="h-2.5 w-2.5 rounded-full bg-white" />)}</span>
-                    : orb === "speaking" ? <Icon name="volume" size={34} /> : <Icon name="mic" size={34} />}
-                </span>
-              </Orb>
+              <PetalVoice state={orb} level={level} size={150} />
             </button>
             <div className="mt-5 text-[15px] font-bold">{STATE[orb]}</div>
             <div className="mt-1 max-w-[260px] text-[12.5px] leading-relaxed text-white/45">
@@ -467,13 +466,13 @@ export default function Assistant({ request, patient, patients, onPatient, onClo
                     </div>
                     <div className="mt-4 flex flex-wrap items-center gap-3">
                       {cardsState === "proposed" && <>
-                        <button onClick={() => { stopAll(); confirm(gen.current); }} className="btn-lime h-11 px-5 text-[14px]"><Icon name="check" size={15} /> Yes, do it</button>
+                        <button onClick={() => { stopAll(); confirm(gen.current); }} className="btn-lime h-11 px-5 text-[14px]"><Icon name={onlyCall ? "phone" : "check"} size={15} /> {onlyCall ? "Yes, call now" : "Yes, do it"}</button>
                         <button onClick={() => { stopAll(); setCardsState("cancelled"); }} className="inline-flex h-11 items-center rounded-full px-5 text-[14px] font-semibold text-white/70 ring-1 ring-white/15 hover:bg-white/10">Cancel</button>
                         <span className="text-[12px] text-white/40">or just say “haan” / “yes”</span>
                       </>}
                       {cardsState === "applying" && <span className="text-[13px] text-white/60">Saving…</span>}
                       {cardsState === "done" && <>
-                        <span className="chip bg-brand py-1.5 text-[13px] text-ink"><Icon name="check" size={13} /> Saved</span>
+                        <span className="chip bg-brand py-1.5 text-[13px] text-ink"><Icon name={onlyCall ? "phone" : "check"} size={13} /> {onlyCall ? "Ringing" : "Saved"}</span>
                         {undo.length > 0 && <button onClick={doUndo} className="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold text-white/70 ring-1 ring-white/15 hover:bg-white/10"><Icon name="refresh" size={13} /> Undo</button>}
                       </>}
                       {cardsState === "cancelled" && <span className="text-[13px] text-white/45">Nothing changed.</span>}

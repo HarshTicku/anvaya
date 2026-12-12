@@ -10,7 +10,7 @@ import DayStrip from "@/components/dash/DayStrip";
 import StockCard from "@/components/dash/StockCard";
 import TodayMeds from "@/components/dash/TodayMeds";
 import { RotatingWord, Waveform } from "@/components/home/fx";
-import Orb from "@/components/voice/Orb";
+import PetalVoice from "@/components/voice/PetalVoice";
 import { fadeUp, PatientSwitcher, Waiting } from "@/components/shell/Shared";
 import { LANG_NAME, ring, type Patient } from "@/lib/api";
 import { useApp } from "@/lib/store";
@@ -109,7 +109,7 @@ export default function Dashboard() {
             <button onClick={() => ask()} title="Ask Anvaya by voice (⌘K)"
               className="group relative flex h-11 items-center gap-2.5 overflow-hidden rounded-full bg-ink pl-1.5 pr-2 text-left text-white shadow-lift transition-transform hover:-translate-y-0.5">
               <span aria-hidden className="pointer-events-none absolute inset-0 -translate-x-full animate-shine bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-              <Orb state="idle" size={30} />
+              <PetalVoice state="idle" size={34} />
               <span className="leading-tight">
                 <span className="block text-[13px] font-bold">Ask Anvaya</span>
                 <span className="block w-[178px] overflow-hidden text-[11px] text-white/50 tiny:hidden">

@@ -34,14 +34,16 @@ const STEPS: Record<string, Step & { x: number; y: number }> = {
     file: "engine/call_engine.py", detail: "The heart of Anvaya: greeting → each medicine → why missed → since when → sleep → appetite → pill count. Every line is pre-written, so Anvaya can never diagnose or change a dose." },
   tts: { x: C[2], y: R(2), title: "Anvaya's voice", sub: "Warm Indian voices", icon: "speaking_head", tech: "Sarvam bulbul · cached per line",
     file: "providers/speech.py", detail: "Speaks the engine's next line in the patient's language. Common lines are made in advance, so there's no wait." },
+  ask: { x: C[2], y: R(5), title: "Ask Anvaya", sub: "The family asks by voice", icon: "ear", tech: "Same voices · rules or AI → checked changes",
+    file: "services/assistant.py", detail: "The family talks to Anvaya too. “How was Maa this week?” gets a spoken summary built only from the diary, ending with “check with the doctor”. “Move the evening call to 9” becomes a before → after card that changes nothing until they say yes, and can be undone." },
   db: { x: C[1], y: R(5), title: "Health diary", sub: "Doses · symptoms · alerts", icon: "spiral_calendar", tech: "Postgres",
     file: "models.py", detail: "Every dose, missed-dose reason, symptom (in the patient's own words) and alert is saved here." },
   notify: { x: C[0], y: R(6) + 20, title: "Family alerts", sub: "WhatsApp + urgent call", icon: "bell", tech: "Twilio WhatsApp & voice",
     file: "services/notify.py", detail: "Every alert reaches the family on WhatsApp. A red flag also rings their phone with Anvaya's urgent message." },
   dash: { x: C[1], y: R(6) + 20, title: "Family dashboard", sub: "Today, trends, patterns", icon: "man", tech: "Next.js · refreshes every 5 s",
-    file: "frontend/app/(shell)/dashboard", detail: "Today's doses, the body map, stock forecast, patterns to watch and the alerts inbox." },
+    file: "frontend/app/(shell)/dashboard", detail: "Today's doses, the body map, stock forecast, patterns to watch and the alerts inbox. “Hear today” and ⌘K open Ask Anvaya." },
   report: { x: C[2], y: R(6) + 20, title: "Doctor report", sub: "One printable page", icon: "stethoscope", tech: "30-day summary",
-    file: "services/report.py", detail: "Adherence per medicine, reasons for misses, symptom trends, red flags and the patient's concerns in translation." },
+    file: "services/report.py", detail: "Adherence per medicine, reasons for misses, symptom trends, red flags and the patient's concerns in translation. On screen, “Hear the month” reads it aloud." },
 };
 
 const BANDS: { id: string; title: string; y: number; h: number }[] = [
@@ -65,6 +67,7 @@ const LINKS: [string, string, string, string, string?][] = [
   ["db", "notify", "b", "t"],
   ["db", "dash", "b", "t"],
   ["db", "report", "b", "t"],
+  ["ask", "db", "l", "r"],
 ];
 
 // One answer travelling through the system ("Nahi li, chakkar aata hai").
