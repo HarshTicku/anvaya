@@ -15,6 +15,8 @@ export default function MedicineEditor({ patient, onClose }: { patient: Patient;
   const [times, setTimes] = useState(patient.call_times);
   const [limits, setLimits] = useState(patient.limits);
   const [conditions, setConditions] = useState(patient.conditions.join(", "));
+  const [phone, setPhone] = useState(patient.phone || "");
+  const [channel, setChannel] = useState<"phone" | "browser">(patient.call_channel || "browser");
   const [notes, setNotes] = useState(patient.notes || "");
   const [saving, setSaving] = useState(false);
   const [removed, setRemoved] = useState<number[]>([]);
@@ -24,7 +26,7 @@ export default function MedicineEditor({ patient, onClose }: { patient: Patient;
   const save = async () => {
     setSaving(true);
     try {
-      await patchPatient(patient.id, { call_times: times, limits, notes,
+      await patchPatient(patient.id, { call_times: times, limits, notes, phone: phone.trim(), call_channel: channel,
         conditions: conditions.split(",").map((c) => c.trim()).filter(Boolean) });
       for (const id of removed) await deleteMedicine(id);
       for (const m of meds) {
@@ -61,6 +63,21 @@ export default function MedicineEditor({ patient, onClose }: { patient: Patient;
                 placeholder="e.g. Dr. Mehta, 12 Nov: Amlodipine after breakfast" />
             </label>
           </div>
+          <fieldset className="rounded-lg border border-zinc-200 p-4">
+            <legend className="label px-1">Calls go to</legend>
+            <div className="grid items-end gap-4 sm:grid-cols-2">
+              <div className="inline-flex rounded-md border border-zinc-200 p-0.5 text-[13px]" role="group">
+                {([["phone", "Real phone"], ["browser", "Browser phone"]] as const).map(([v, label]) => (
+                  <button key={v} type="button" aria-pressed={channel === v} onClick={() => setChannel(v)}
+                    className={`flex-1 rounded px-3 py-1.5 font-medium ${channel === v ? "bg-accent-soft text-accent" : "text-zinc-500 hover:text-zinc-800"}`}>{label}</button>
+                ))}
+              </div>
+              <label className="text-[13px] text-zinc-600">Phone number <span className="text-zinc-400">(E.164, e.g. +91 98xxxxxxxx)</span>
+                <input type="tel" className={`${input} mt-1 tabular-nums`} value={phone} onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+91 98xxxxxxxx" />
+              </label>
+            </div>
+          </fieldset>
           <div className="grid gap-4 sm:grid-cols-2">
             <fieldset className="rounded-lg border border-zinc-200 p-4">
               <legend className="label px-1">Call times</legend>

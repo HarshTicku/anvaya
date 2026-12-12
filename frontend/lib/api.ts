@@ -12,7 +12,7 @@ export type Medicine = {
 export type Forecast = { medicine_id: number; brand: string; stock: number; days_left: number; runs_out_on: string | null; low: boolean };
 export type TodayItem = { medicine_id: number; brand: string; slot: string; status: string; reason: string | null };
 export type Patient = {
-  id: number; name: string; honorific: string; language: string; city: string; age: number; phone: string;
+  id: number; name: string; honorific: string; language: string; city: string; age: number; phone: string; call_channel: "phone" | "browser";
   conditions: string[]; call_times: Record<string, string>; limits: Record<string, number>;
   caregivers: { id: number; name: string; relation: string; city: string }[];
   medicines: Medicine[]; forecast: Forecast[]; today: TodayItem[]; unacked_alerts: number;
@@ -22,6 +22,8 @@ export type Patient = {
 export type Alert = {
   id: number; patient_id: number; patient_name: string | null; call_id: number | null; priority: "red" | "high" | "normal";
   type: string; message: string; created_at: string; acknowledged_at: string | null;
+  notified_at: string | null;
+  notify_log: { channel: string; name: string; status: string; error?: string }[];
 };
 export type CallRow = {
   id: number; direction: string; slot: string | null; status: string; attempt: number; scheduled_at: string | null;
@@ -48,7 +50,7 @@ const patch = <T,>(path: string, body: unknown) =>
 
 export const getPatients = () => j<Patient[]>("/patients");
 export const getPatient = (id: number) => j<Patient>(`/patients/${id}`);
-export const patchPatient = (id: number, body: Partial<Pick<Patient, "call_times" | "limits" | "language" | "conditions" | "notes">>) => patch<Patient>(`/patients/${id}`, body);
+export const patchPatient = (id: number, body: Partial<Pick<Patient, "call_times" | "limits" | "language" | "conditions" | "notes" | "phone" | "call_channel">>) => patch<Patient>(`/patients/${id}`, body);
 export const getProviders = () => j<Providers>("/health/providers");
 export const startCall = (patientId: number, direction: "outbound" | "inbound") =>
   post<{ call_id: number; turn: Turn }>("/calls", { patient_id: patientId, direction });

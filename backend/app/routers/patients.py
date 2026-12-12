@@ -24,7 +24,7 @@ def patient_dict(db: Session, p: Patient) -> dict:
     meds = [m for m in p.medicines if m.active]
     return {
         "id": p.id, "name": p.name, "honorific": p.honorific, "language": p.language, "city": p.city,
-        "age": p.age, "phone": p.phone, "conditions": p.conditions, "notes": p.notes,
+        "age": p.age, "phone": p.phone, "call_channel": p.call_channel, "conditions": p.conditions, "notes": p.notes,
         "next_call": scheduler.next_call(db, p), "call_times": p.call_times, "limits": p.limits,
         "caregivers": [{"id": c.id, "name": c.name, "relation": c.relation, "city": c.city} for c in p.caregivers],
         "medicines": [med_dict(m) for m in meds],

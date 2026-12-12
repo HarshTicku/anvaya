@@ -87,6 +87,8 @@ class PatientPatch(BaseModel):
     call_times: dict[str, str] | None = None
     limits: dict[str, float] | None = None
     language: Literal["hi", "ta", "mr", "en"] | None = None
+    phone: str | None = None
+    call_channel: Literal["browser", "phone"] | None = None
 
 
 class TurnOut(BaseModel):

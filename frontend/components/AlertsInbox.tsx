@@ -14,6 +14,15 @@ export function ago(iso: string) {
   return `${Math.floor(s / 86400)} d ago`;
 }
 
+const CHANNEL_LABEL: Record<string, string> = { whatsapp: "WhatsApp", call: "Call", voice: "Call", sms: "SMS" };
+function deliveryLine(a: Alert) {
+  return (a.notify_log || []).map((n) => {
+    const ok = n.status !== "failed" && n.status !== "error" && !n.error;
+    const label = CHANNEL_LABEL[n.channel.toLowerCase()] || n.channel;
+    return { ok, text: `${label} ${ok ? "✓" : "✗"} ${n.name}${ok ? "" : n.error ? `: ${n.error}` : ""}` };
+  });
+}
+
 export default function AlertsInbox({ alerts, onChange }: { alerts: Alert[]; onChange: () => void }) {
   const open = alerts.filter((a) => !a.acknowledged_at);
   const done = alerts.filter((a) => a.acknowledged_at).slice(0, 4);
@@ -42,6 +51,13 @@ export default function AlertsInbox({ alerts, onChange }: { alerts: Alert[]; onC
               <div className={`min-w-0 flex-1 ${seen ? "text-zinc-400" : ""}`}>
                 <div className={`text-sm leading-snug ${seen ? "" : "text-zinc-900"}`}>{a.message}</div>
                 <div className="mt-0.5 text-xs text-zinc-500">{a.patient_name} · <span className="tabular-nums">{ago(a.created_at)}</span></div>
+                {(a.notify_log || []).length > 0 && (
+                  <div className="mt-0.5 text-xs">
+                    {deliveryLine(a).map((d, i) => (
+                      <span key={i} className={d.ok ? "text-zinc-500" : "text-red-600"}>{i > 0 && <span className="text-zinc-300"> · </span>}{d.text}</span>
+                    ))}
+                  </div>
+                )}
               </div>
               {seen ? (
                 <span className="inline-flex shrink-0 items-center gap-1 pt-0.5 text-xs text-zinc-400"><Icon name="check" size={13} /> seen</span>

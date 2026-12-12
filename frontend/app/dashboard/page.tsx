@@ -32,6 +32,14 @@ const OUTCOME_DOT: Record<string, string> = {
   no_answer: "bg-zinc-300", no_response: "bg-zinc-300", superseded: "bg-zinc-200", hung_up: "bg-zinc-300", later: "bg-zinc-300",
 };
 
+function BrowserIcon() {
+  return (
+    <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="3" y="4.5" width="18" height="13" rx="2" /><path d="M8 20.5h8M12 17.5v3" />
+    </svg>
+  );
+}
+
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h3 className="label mb-2.5">{children}</h3>;
 }
@@ -69,7 +77,7 @@ function PatientCard({ p, tick, onEdit }: { p: Patient; tick: number; onEdit: ()
         <div className="flex flex-wrap gap-2">
           <button onClick={() => ring(p.id).then(() => setRang(true))} className="btn-primary">
             <Icon name="phone" size={14} />
-            {rang ? "Ringing… (open their phone)" : "Ring now"}
+            {rang ? (p.call_channel === "phone" ? "Calling their phone…" : "Ringing… (open their phone)") : "Ring now"}
           </button>
           <Link href={`/call/${p.id}`} className="btn">Their phone</Link>
           <button onClick={onEdit} className="btn">Schedule & medicines</button>
@@ -103,7 +111,10 @@ function PatientCard({ p, tick, onEdit }: { p: Patient; tick: number; onEdit: ()
         </div>
         <div className="text-sm lg:min-w-[200px] lg:text-right">
           <SectionTitle>Next call</SectionTitle>
-          <div className="font-medium tabular-nums text-zinc-900">{nextCallLabel(p.next_call)}</div>
+          <div className="flex items-center gap-1.5 font-medium tabular-nums text-zinc-900 lg:justify-end">
+            {p.next_call && <span title={p.call_channel === "phone" ? "Real phone call" : "Browser phone"} className="text-zinc-400">{p.call_channel === "phone" ? <Icon name="phone" size={14} /> : <BrowserIcon />}</span>}
+            {nextCallLabel(p.next_call)}
+          </div>
           <div className="mt-0.5 text-xs text-zinc-500">
             Daily at <span className="tabular-nums">{p.call_times.morning}</span> and <span className="tabular-nums">{p.call_times.evening}</span>
           </div>
