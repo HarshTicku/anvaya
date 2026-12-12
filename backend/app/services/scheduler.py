@@ -14,6 +14,7 @@ log = logging.getLogger("anvaya.scheduler")
 RING_TIMEOUT = timedelta(minutes=2)   # unanswered ring -> missed -> retry +15/+30
 DUE_WINDOW = timedelta(hours=2)       # don't start a morning call in the evening
 STALE_LIVE = timedelta(minutes=15)    # an "in_progress" call older than this was abandoned (tab closed, crash)
+DAILY_DIAL_CAP = 12  # dialled phone calls per patient per day; a runaway loop or abuse stops here
 
 
 def _slot_time(day, hhmm: str) -> datetime:
@@ -87,6 +88,16 @@ def place_phone_call(db, p: Patient, c: Call) -> bool:
             if not _warned_not_ready:
                 log.warning("Twilio is not configured: phone calls are left ringing, nothing is dialled")
                 _warned_not_ready = True
+            return False
+        day = clock.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        dialled = db.query(Call).filter(Call.patient_id == p.id, Call.twilio_sid.isnot(None),
+                                        Call.scheduled_at >= day).count()
+        if dialled >= DAILY_DIAL_CAP:
+            log.warning("daily dial cap (%s) reached for patient %s: call %s not dialled", DAILY_DIAL_CAP, p.id, c.id)
+            retry = retries.register_miss(db, c, outcome="dial_cap")
+            if retry is not None:
+                db.delete(retry)
+                db.commit()
             return False
         to = telephony.e164(p.phone)
         if to is None:

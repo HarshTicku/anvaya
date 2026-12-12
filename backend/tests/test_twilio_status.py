@@ -67,3 +67,13 @@ def test_bad_signature_rejected_when_token_set(client, db, monkeypatch):
     r = client.post(f"/twilio/status?call_id={c.id}", data={"CallStatus": "no-answer"},
                     headers={"X-Twilio-Signature": sig})
     assert r.status_code == 200
+
+
+def test_completed_while_ringing_is_a_no_stream_miss(client, db):
+    c = _call(db, "ringing")
+    assert _post(client, c, "completed").status_code == 200
+    assert _post(client, c, "completed").status_code == 200  # duplicate callback: no-op
+    db.refresh(c)
+    assert c.status == "missed" and c.outcome == "no_stream"
+    assert db.query(Call).filter(Call.patient_id == c.patient_id, Call.status == "scheduled",
+                                 Call.slot == "morning", Call.attempt == 2).count() == 1

@@ -222,3 +222,38 @@ def test_patch_rejects_bad_call_times_and_clears_phone(client, db):
     assert client.patch(f"/patients/{p.id}", json={"call_times": {"morning": "07:30"}}).status_code == 200
     assert client.patch(f"/patients/{p.id}", json={"phone": ""}).json()["phone"] == ""
     assert client.patch(f"/patients/{p.id}", json={"call_channel": "phone"}).status_code == 422
+
+
+def test_ring_refused_within_90s_of_a_phone_call(client, db, monkeypatch, phone):
+    p, placed, _ = phone
+    t = _at(monkeypatch, 12, 0)
+    _call(db, p, status="completed", scheduled_at=t - timedelta(seconds=30), twilio_sid="CAold", channel="phone")
+    r = client.post(f"/patients/{p.id}/ring")
+    assert r.status_code == 429 and "90 seconds" in r.json()["detail"] and placed == []
+    _at(monkeypatch, 12, 5)
+    assert client.post(f"/patients/{p.id}/ring").status_code == 200 and len(placed) == 1
+
+
+def test_daily_dial_cap_stops_dialling_without_retry(db, monkeypatch, phone):
+    p, placed, _ = phone
+    t = _at(monkeypatch, 12, 0)
+    for i in range(scheduler.DAILY_DIAL_CAP):
+        _call(db, p, status="completed", scheduled_at=t - timedelta(minutes=5), twilio_sid=f"CA{i}", channel="phone")
+    c = _call(db, p, status="ringing", scheduled_at=t)
+    assert scheduler.place_phone_call(db, p, c) is False
+    db.refresh(c)
+    assert placed == [] and c.status == "missed" and c.outcome == "dial_cap"
+    assert db.query(Call).filter(Call.patient_id == p.id, Call.status == "scheduled").count() == 0
+
+
+def test_start_needs_twilio(monkeypatch):
+    import asyncio
+    monkeypatch.setattr(settings, "twilio_fake", False)
+    monkeypatch.setattr(settings, "twilio_account_sid", None)
+    monkeypatch.setattr(settings, "database_url", "sqlite:///x.db")
+    monkeypatch.setattr(scheduler_loop, "_task", None)
+
+    async def go():
+        scheduler_loop.start(None)
+        return scheduler_loop._task
+    assert asyncio.run(go()) is None

@@ -59,6 +59,9 @@ def status(call_id: int, CallStatus: str = Form(""), db=Depends(get_db)):
     if st in MISS_STATUSES:
         if call.status == "ringing":
             retries.register_miss(db, call, outcome=st)
+    elif st == "completed" and call.status == "ringing":
+        # answered but the media stream never started (/voice hung up, WSS failed or refused)
+        retries.register_miss(db, call, outcome="no_stream")
     elif st == "completed" and call.status == "in_progress":
         call.status = "completed"
         call.outcome = "hung_up"

@@ -8,7 +8,8 @@ Placeholders only: write real numbers on paper, never in this file. Patient phon
 - [ ] Each caregiver phone sent the WhatsApp sandbox join message (`join <code>`) to the sandbox number **this morning**.
 - [ ] Supabase project is awake (open the dashboard; the DB answers) and `DATABASE_URL` is the direct/session URL, not port 6543.
 - [ ] Render service is up (hit `/health` once to wake it).
-- [ ] `GET <PUBLIC_API_URL>/health/providers` shows `telephony: true`, `whatsapp: true`, `public_url` set, `signature_check: true`, `twilio_fake: false`, and the expected `stt` / `tts` / `nlu`.
+- [ ] `GET <PUBLIC_API_URL>/health/providers` shows `telephony: true`, `whatsapp: true`, `public_url` set, `signature_check: true`, `twilio_fake: false`, an empty `warnings` list, and the expected `stt` / `tts` / `nlu`. `signature_check` must be `true` for a public URL (otherwise webhooks and the media stream are open to anyone).
+- [ ] Fallback: if every phone stream is rejected after setting `TWILIO_AUTH_TOKEN`, unset `TWILIO_AUTH_TOKEN` and redeploy (the signature check on the WebSocket handshake is unverified against real Twilio).
 - [ ] Kamla is on **Real phone** (patient settings), her number is the stage SIM.
 - [ ] Call time is set **two minutes ahead** of the planned start; the scheduler then rings by itself.
 - [ ] Phone volume up, speakerphone on, do-not-disturb off, test call answered once.

@@ -14,6 +14,7 @@ import os
 import queue
 import secrets
 import threading
+import time
 from datetime import timedelta
 from html import escape
 
@@ -31,6 +32,8 @@ log = logging.getLogger("anvaya.notify")
 
 INLINE = False  # tests: run delivery in the committing thread instead of the worker
 CALL_GAP = timedelta(minutes=10)
+MAX_AGE = timedelta(minutes=10)  # older alerts (seed data, backlog after downtime) are never pushed to the family
+NOTIFY_DELAY_S = 3.0  # worker waits first, so an alert undone by an amend within this window is never sent
 _INFO = "anvaya_new_alerts"
 _q: "queue.Queue[tuple[int, object]]" = queue.Queue()
 _worker: threading.Thread | None = None
@@ -116,6 +119,8 @@ def _called_recently(db, alert: Alert) -> bool:
 def deliver(db, alert: Alert) -> None:
     if alert.notified_at or not (settings.twilio_ready() or settings.whatsapp_ready()):
         return
+    if alert.created_at and alert.created_at < clock.now() - MAX_AGE:
+        return
     patient = db.get(Patient, alert.patient_id)
     if patient is None:
         return
@@ -151,10 +156,12 @@ def deliver(db, alert: Alert) -> None:
 
 # ---- session hook ---------------------------------------------------------------------------
 
-def _run(alert_id: int, bind) -> None:
+def _run(alert_id: int, bind, delay: float = 0.0) -> None:
     try:
+        if delay:
+            time.sleep(delay)
         with Session(bind=bind, expire_on_commit=False) as db:
-            alert = db.get(Alert, alert_id)
+            alert = db.get(Alert, alert_id)  # fresh read after the delay: skipped if deleted (amend)
             if alert is None or alert.notified_at:
                 return
             deliver(db, alert)
@@ -165,7 +172,7 @@ def _run(alert_id: int, bind) -> None:
 def _loop() -> None:
     while True:
         alert_id, bind = _q.get()
-        _run(alert_id, bind)
+        _run(alert_id, bind, NOTIFY_DELAY_S)
 
 
 def alert_created(alert_id: int, bind) -> None:

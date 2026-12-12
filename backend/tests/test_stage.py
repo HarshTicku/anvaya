@@ -51,3 +51,16 @@ def test_urgent_audio_key_is_unguessable(tmp_path, monkeypatch):
     k1 = u1.rsplit("/", 1)[1][:-4]
     assert len(k1) == 40 and k1 != plain and u1 != u2
     assert (tmp_path / "tts" / f"{k1}.wav").read_bytes() == b"RIFFx"
+
+
+def test_health_warns_without_auth_token(client, monkeypatch):
+    monkeypatch.setattr(settings, "twilio_fake", False)
+    monkeypatch.setattr(settings, "twilio_account_sid", "ACx")
+    monkeypatch.setattr(settings, "twilio_api_key_sid", "SKx")
+    monkeypatch.setattr(settings, "twilio_api_key_secret", "s")
+    monkeypatch.setattr(settings, "twilio_from_number", "+10000000000")
+    monkeypatch.setattr(settings, "twilio_auth_token", None)
+    w = client.get("/health/providers").json()["warnings"]
+    assert w == ["TWILIO_AUTH_TOKEN not set: webhooks and media stream are unauthenticated"]
+    monkeypatch.setattr(settings, "twilio_auth_token", "t")
+    assert client.get("/health/providers").json()["warnings"] == []

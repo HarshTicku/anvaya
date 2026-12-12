@@ -136,6 +136,9 @@ def start(app) -> None:
     global _task
     if _task is not None and not _task.done():
         return
+    if not settings.twilio_ready():  # keyless default: identical to before, nothing to dial
+        log.info("scheduler loop not started (Twilio not configured)")
+        return
     if settings.database_url == "sqlite://":  # in-memory DB (tests): nothing durable to schedule
         log.info("scheduler loop not started (in-memory database)")
         return

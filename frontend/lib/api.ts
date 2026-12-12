@@ -12,7 +12,7 @@ export type Medicine = {
 export type Forecast = { medicine_id: number; brand: string; stock: number; days_left: number; runs_out_on: string | null; low: boolean };
 export type TodayItem = { medicine_id: number; brand: string; slot: string; status: string; reason: string | null };
 export type Patient = {
-  id: number; name: string; honorific: string; language: string; city: string; age: number; phone: string; call_channel: "phone" | "browser";
+  id: number; name: string; honorific: string; language: string; city: string; age: number; phone: string; call_channel: "phone" | "browser" | null;
   conditions: string[]; call_times: Record<string, string>; limits: Record<string, number>;
   caregivers: { id: number; name: string; relation: string; city: string }[];
   medicines: Medicine[]; forecast: Forecast[]; today: TodayItem[]; unacked_alerts: number;

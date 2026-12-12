@@ -13,7 +13,10 @@ def health():
 
 @router.get("/health/providers")
 def providers():
-    return {"stt": speech.stt_providers(), "tts": speech.tts_provider(),
+    warnings = []
+    if settings.twilio_ready() and not settings.twilio_fake and not settings.twilio_auth_token:
+        warnings.append("TWILIO_AUTH_TOKEN not set: webhooks and media stream are unauthenticated")
+    return {"warnings": warnings, "stt": speech.stt_providers(), "tts": speech.tts_provider(),
             "nlu": llm.name(),
             "telephony": settings.twilio_ready(),
             "whatsapp": settings.whatsapp_ready(),

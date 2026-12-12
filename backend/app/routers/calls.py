@@ -2,6 +2,8 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from datetime import timedelta
+
 from app import clock
 from app.db import get_db
 from app.models import Call, Patient
@@ -11,6 +13,7 @@ from app.providers import ProviderError, speech
 from app.services import retries, scheduler, turns
 
 router = APIRouter()
+RING_COOLDOWN = timedelta(seconds=90)
 
 
 class StartCall(BaseModel):
@@ -69,6 +72,11 @@ def ring(pid: int, slot: str | None = None, db: Session = Depends(get_db)):
                 .order_by(Call.id.desc()).first())
         if live:
             return call_dict(live)
+    if p.call_channel == "phone":
+        recent = db.query(Call).filter(Call.patient_id == pid, Call.twilio_sid.isnot(None),
+                                       Call.scheduled_at >= clock.now() - RING_COOLDOWN).first()
+        if recent:
+            raise HTTPException(429, "A phone call was placed in the last 90 seconds; wait before ringing again")
     ringing = db.query(Call).filter_by(patient_id=pid, status="ringing").order_by(Call.id.desc()).first()
     if ringing:  # the phone is already ringing (e.g. the scheduled slot call): don't ring twice
         return call_dict(ringing)

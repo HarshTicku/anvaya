@@ -129,3 +129,28 @@ def test_tts_file_route(client, tmp_path, monkeypatch):
     assert client.get(f"/tts/{'b' * 40}.wav").status_code == 404
     assert client.get("/tts/..%2Fsecret.wav").status_code == 404
     assert client.get("/tts/ABC.wav").status_code == 404
+
+
+def test_seeded_alerts_are_marked_notified(db):
+    seed(db)
+    alerts = db.query(Alert).all()
+    assert alerts and all(a.notified_at is not None and a.notify_log == [] for a in alerts)
+
+
+def test_old_alert_is_never_delivered(db, fake):
+    a = _alert(db)
+    a.created_at = clock.now() - timedelta(minutes=11)
+    db.commit()
+    notify.deliver(db, a)
+    assert fake["wa"] == [] and fake["calls"] == []
+
+
+def test_delay_then_reread_skips_alert_deleted_meanwhile(db, fake, monkeypatch):
+    a = _alert(db)
+    aid = a.id
+    slept = []
+    monkeypatch.setattr(notify, "NOTIFY_DELAY_S", 3.0)
+    monkeypatch.setattr(notify.time, "sleep", lambda s: (slept.append(s), db.delete(db.get(Alert, aid)), db.commit()))
+    monkeypatch.setattr(notify, "INLINE", False)
+    notify._run(aid, db.get_bind(), notify.NOTIFY_DELAY_S)
+    assert slept == [3.0] and fake["wa"] == [] and fake["calls"] == []

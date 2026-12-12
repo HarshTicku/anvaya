@@ -46,7 +46,8 @@ def _run():
         with SessionLocal() as db:
             for p in db.query(Patient).all():
                 patient_lines = lines_for(p) + T.ACKS.get(p.language, [])
-                for text in patient_lines + urgent_lines_for(p):
+                urgent = urgent_lines_for(p) if settings.twilio_ready() else []
+                for text in patient_lines + urgent:
                     speech.tts(text, p.language)
                 if settings.twilio_ready():
                     for text in patient_lines:
