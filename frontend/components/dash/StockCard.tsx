@@ -24,9 +24,12 @@ export default function StockCard({ p, onEdit }: { p: Patient; onEdit: () => voi
             {low.length ? `${low.length} running low` : "All stocked up"}
           </div>
         </div>
-        <Image src="/3d/pill.png" alt="" width={46} height={46} className="animate-float drop-shadow-lg" />
+        <div className="flex flex-col items-end gap-1.5">
+          <Image src="/3d/pill.png" alt="" width={40} height={40} className="animate-float drop-shadow-lg" />
+          <button onClick={onEdit} className="rounded-full border-2 border-white/80 px-3 py-0.5 text-[11.5px] font-bold text-ink transition-colors hover:bg-white/30">Update</button>
+        </div>
       </div>
-      <ul className="relative mt-4 space-y-2.5">
+      <ul className="relative mt-3 space-y-2">
         {p.forecast.map((f, i) => (
           <li key={f.medicine_id}>
             <div className="flex items-baseline justify-between text-[12.5px] font-semibold">
@@ -43,10 +46,6 @@ export default function StockCard({ p, onEdit }: { p: Patient; onEdit: () => voi
           </li>
         ))}
       </ul>
-      <div className="min-h-4 flex-1" />
-      <button onClick={onEdit} className="relative self-start rounded-full border-2 border-white/80 px-4 py-1.5 text-[13px] font-bold text-ink transition-colors hover:bg-white/30">
-        Update medicines
-      </button>
     </div>
   );
 }

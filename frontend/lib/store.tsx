@@ -1,0 +1,81 @@
+"use client";
+// Shared state for every page in the app shell: patients, alerts and the selected patient's history,
+// refreshed every 5 s. The selected patient is remembered across pages (and reloads).
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import MedicineEditor from "@/components/MedicineEditor";
+import {
+  getAlerts, getCalls, getInsights, getPatients, getTimeline,
+  type Alert, type CallRow, type Insight, type Patient, type TimelineDay,
+} from "@/lib/api";
+
+type Store = {
+  patients: Patient[];
+  alerts: Alert[];
+  p: Patient | undefined;          // the selected patient
+  setPid: (id: number) => void;
+  timeline: TimelineDay[];
+  calls: CallRow[];
+  insights: Insight[];
+  offline: boolean;
+  loaded: boolean;
+  refresh: () => void;
+  edit: (p: Patient) => void;      // open the schedule & medicines editor
+};
+
+const Ctx = createContext<Store | null>(null);
+const KEY = "anvaya.patient";
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [pid, setPidState] = useState<number | null>(null);
+  const [timeline, setTimeline] = useState<TimelineDay[]>([]);
+  const [calls, setCalls] = useState<CallRow[]>([]);
+  const [insights, setInsights] = useState<Insight[]>([]);
+  const [offline, setOffline] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [tick, setTick] = useState(0);
+  const [editing, setEditing] = useState<Patient | null>(null);
+
+  useEffect(() => {
+    const saved = Number(localStorage.getItem(KEY));
+    if (saved) setPidState(saved);
+  }, []);
+  const setPid = useCallback((id: number) => { setPidState(id); localStorage.setItem(KEY, String(id)); }, []);
+
+  const refresh = useCallback(() => {
+    getPatients().then((ps) => { setPatients(ps); setOffline(false); }).catch(() => setOffline(true)).finally(() => setLoaded(true));
+    getAlerts().then(setAlerts).catch(() => {});
+    setTick((t) => t + 1);
+  }, []);
+  useEffect(() => {
+    refresh();
+    const t = setInterval(refresh, 5000);
+    return () => clearInterval(t);
+  }, [refresh]);
+
+  const p = patients.find((x) => x.id === pid) ?? patients[0];
+  useEffect(() => {
+    if (!p) return;
+    getTimeline(p.id).then(setTimeline).catch(() => {});
+    getCalls(p.id).then(setCalls).catch(() => {});
+    getInsights(p.id).then(setInsights).catch(() => {});
+  }, [p?.id, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const value = useMemo<Store>(() => ({
+    patients, alerts, p, setPid, timeline, calls, insights, offline, loaded, refresh, edit: setEditing,
+  }), [patients, alerts, p, setPid, timeline, calls, insights, offline, loaded, refresh]);
+
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      {editing && <MedicineEditor patient={editing} onClose={(changed) => { setEditing(null); if (changed) refresh(); }} />}
+    </Ctx.Provider>
+  );
+}
+
+export function useApp(): Store {
+  const s = useContext(Ctx);
+  if (!s) throw new Error("useApp outside AppProvider");
+  return s;
+}

@@ -19,7 +19,7 @@ export default function TodayMeds({ p }: { p: Patient }) {
   const counts = p.today.reduce<Record<string, number>>((a, t) => ({ ...a, [t.status]: (a[t.status] || 0) + 1 }), {});
 
   return (
-    <div className="card p-5">
+    <div className="card px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[17px] font-bold tracking-tight">Today&apos;s medicines</h2>
         <div className="flex flex-wrap items-center gap-3 text-[12px] font-medium text-zinc-500">
@@ -29,10 +29,10 @@ export default function TodayMeds({ p }: { p: Patient }) {
         </div>
       </div>
       {slots.length === 0 && <p className="mt-4 text-sm text-zinc-400">No doses scheduled today.</p>}
-      <div className="mt-4 space-y-4">
+      <div className="mt-3 space-y-3">
         {slots.map((slot) => (
           <div key={slot} className="grid gap-3 sm:grid-cols-[88px_1fr]">
-            <div className="flex items-center gap-2 sm:flex-col sm:items-start sm:gap-0 sm:pt-2">
+            <div className="flex items-center gap-2 sm:flex-col sm:items-start sm:gap-0 sm:pt-1.5">
               <span className="text-[13px] font-bold capitalize">{slot}</span>
               <span className="text-[12px] tabular-nums text-zinc-400">{p.call_times[slot]}</span>
             </div>
@@ -48,7 +48,7 @@ export default function TodayMeds({ p }: { p: Patient }) {
                   return (
                     <motion.div key={`${t.medicine_id}-${slot}`} layout initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: i * 0.05 }} whileHover={{ y: -3 }}
-                      className={`flex min-w-[250px] items-center gap-3 rounded-[22px] border px-3.5 py-3 shadow-soft transition-colors ${st.card}`}>
+                      className={`flex min-w-[250px] items-center gap-3 rounded-[22px] border px-3.5 py-3 shadow-soft transition-colors ${st.card} !py-2.5`}>
                       <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${t.status === "taken" ? "bg-white/10" : "bg-brand-50"}`}>
                         <Image src="/3d/pill.png" alt="" width={30} height={30} className={t.status === "pending" ? "opacity-60 grayscale" : ""} />
                       </span>

@@ -23,21 +23,21 @@ function deliveryLine(a: Alert) {
   });
 }
 
-export default function AlertsInbox({ alerts, onChange }: { alerts: Alert[]; onChange: () => void }) {
+export default function AlertsInbox({ alerts, onChange, seenLimit = 4, title = "Alerts" }: { alerts: Alert[]; onChange: () => void; seenLimit?: number; title?: string }) {
   const open = alerts.filter((a) => !a.acknowledged_at);
-  const done = alerts.filter((a) => a.acknowledged_at).slice(0, 4);
+  const done = alerts.filter((a) => a.acknowledged_at).slice(0, seenLimit);
   return (
     <section className="card">
       <header className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
         <h2 className="flex items-center gap-2 text-[17px] font-bold tracking-tight text-ink">
-          Alerts
+          {title}
           {open.length > 0 && (
             <span className="rounded-md bg-zinc-100 px-1.5 py-px text-xs font-medium tabular-nums text-zinc-600">{open.length} open</span>
           )}
         </h2>
       </header>
       <ul className="divide-y divide-zinc-100">
-        {open.length === 0 && <li className="px-5 py-3 text-sm text-zinc-500">No open alerts.</li>}
+        {open.length === 0 && done.length === 0 && <li className="px-5 py-6 text-center text-sm text-zinc-400">Nothing here.</li>}
         {[...open, ...done].map((a) => {
           const seen = !!a.acknowledged_at;
           const urgent = !seen && a.priority === "red";
