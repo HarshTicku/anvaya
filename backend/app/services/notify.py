@@ -1,0 +1,212 @@
+"""Alerts reach the family: WhatsApp for alerts, an urgent voice call for red ones.
+
+Delivery hangs off the database session itself, so an alert created anywhere (call engine, retries,
+scheduler) is delivered once its transaction commits, with no change at those call sites:
+  after_flush    remember ids of new Alert rows in session.info
+  after_commit   hand them to a single background worker (skipped when Twilio is not configured)
+  after_rollback forget them
+The worker re-reads each alert in its own Session on the same engine, so an alert that was undone
+(amend) or already notified is skipped. Errors are logged, never raised.
+"""
+import hashlib
+import logging
+import os
+import queue
+import threading
+from datetime import timedelta
+from html import escape
+
+from sqlalchemy import event
+from sqlalchemy.orm import Session
+
+from app import clock
+from app.config import settings
+from app.engine import templates as T
+from app.models import Alert, Patient
+from app.providers import speech
+from app.services import telephony
+
+log = logging.getLogger("anvaya.notify")
+
+INLINE = False  # tests: run delivery in the committing thread instead of the worker
+CALL_GAP = timedelta(minutes=10)
+_INFO = "anvaya_new_alerts"
+_q: "queue.Queue[tuple[int, object]]" = queue.Queue()
+_worker: threading.Thread | None = None
+_lock = threading.Lock()
+
+
+# ---- delivery -------------------------------------------------------------------------------
+
+def _wants_whatsapp(alert: Alert, cg) -> bool:
+    prefs = cg.alert_prefs or {}
+    if alert.priority in ("red", "high"):
+        return bool(prefs.get("priority", True))
+    if alert.priority == "normal":
+        return bool(prefs.get("daily_summary", True))
+    return False
+
+
+def _body(alert: Alert, patient_name: str) -> str:
+    tag = {"red": "[URGENT] ", "high": "[Important] "}.get(alert.priority, "")
+    return f"{tag}{patient_name}: {alert.message} — Anvaya"
+
+
+def _symptom_key(alert: Alert) -> str:
+    from app.engine.call_engine import RED_FLAG_EN
+    msg = alert.message or ""
+    if msg.startswith("RED FLAG: "):
+        head = msg[len("RED FLAG: "):].split(".", 1)[0].strip()
+        for k, v in RED_FLAG_EN.items():
+            if v == head:
+                return k
+    return "_"
+
+
+def _tts_url(text: str, lang: str) -> str | None:
+    """Synthesize (cached) and return the public URL of the WAV, or None."""
+    base = (settings.public_api_url or "").rstrip("/")
+    if not base:
+        return None
+    b64, provider = speech.tts(text, lang)
+    if not b64 or not provider:
+        return None
+    key = hashlib.sha1(f"{provider}|{lang}|{text}".encode()).hexdigest()  # same formula as speech.tts
+    path = os.path.join(settings.audio_dir, "tts", f"{key}.wav")
+    if not os.path.exists(path):
+        import base64
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(base64.b64decode(b64))
+        except OSError:
+            return None
+    return f"{base}/tts/{key}.wav"
+
+
+def urgent_twiml(patient, alert: Alert) -> str:
+    lang = patient.language if patient.language in T.LINES else "en"
+    word = T.SYMPTOM_WORD[lang].get(_symptom_key(alert), T.SYMPTOM_WORD[lang]["_"])
+    text, text_en = T.line(lang, "caregiver_urgent", honorific=patient.honorific, symptom_word=word)
+    url = None
+    try:
+        url = _tts_url(text, lang)
+    except Exception as e:  # noqa: BLE001
+        log.warning("urgent TTS failed: %s", e)
+    if url:
+        play = f"<Play>{escape(url)}</Play>"
+    else:
+        en_word = T.SYMPTOM_WORD["en"].get(_symptom_key(alert), T.SYMPTOM_WORD["en"]["_"])
+        en = T.line("en", "caregiver_urgent", honorific=patient.honorific, symptom_word=en_word)[0]
+        play = f'<Say language="en-IN">{escape(en)}</Say>'
+    return f'<Response>{play}<Pause length="1"/>{play}</Response>'
+
+
+def _called_recently(db, alert: Alert) -> bool:
+    since = clock.now() - CALL_GAP
+    others = db.query(Alert).filter(Alert.patient_id == alert.patient_id, Alert.id != alert.id,
+                                    Alert.notified_at.isnot(None), Alert.notified_at >= since).all()
+    return any(e.get("channel") == "call" and e.get("status") == "sent" for o in others for e in (o.notify_log or []))
+
+
+def deliver(db, alert: Alert) -> None:
+    if alert.notified_at or not (settings.twilio_ready() or settings.whatsapp_ready()):
+        return
+    patient = db.get(Patient, alert.patient_id)
+    if patient is None:
+        return
+    log_entries: list[dict] = []
+    call_ok = alert.priority == "red" and settings.twilio_ready() and not _called_recently(db, alert)
+    twiml = None
+    for cg in patient.caregivers:
+        to = telephony.e164(cg.phone)
+        if not to:
+            continue
+        if settings.whatsapp_ready() and _wants_whatsapp(alert, cg):
+            e = {"channel": "whatsapp", "to": to, "name": cg.name}
+            try:
+                e.update(status="sent", sid=telephony.send_whatsapp(to, _body(alert, patient.name)))
+            except Exception as ex:  # noqa: BLE001
+                log.warning("whatsapp to %s failed: %s", to, ex)
+                e.update(status="failed", error=str(ex)[:200])
+            log_entries.append(e)
+        if call_ok and (cg.alert_prefs or {}).get("priority", True):
+            e = {"channel": "call", "to": to, "name": cg.name}
+            try:
+                twiml = twiml or urgent_twiml(patient, alert)
+                e.update(status="sent", sid=telephony.play_call(to, twiml))
+            except Exception as ex:  # noqa: BLE001
+                log.warning("urgent call to %s failed: %s", to, ex)
+                e.update(status="failed", error=str(ex)[:200])
+            log_entries.append(e)
+    if log_entries:
+        alert.notify_log = list(alert.notify_log or []) + log_entries
+        alert.notified_at = clock.now()
+        db.commit()
+
+
+# ---- session hook ---------------------------------------------------------------------------
+
+def _run(alert_id: int, bind) -> None:
+    try:
+        with Session(bind=bind, expire_on_commit=False) as db:
+            alert = db.get(Alert, alert_id)
+            if alert is None or alert.notified_at:
+                return
+            deliver(db, alert)
+    except Exception as e:  # noqa: BLE001
+        log.warning("alert %s delivery failed: %s", alert_id, e)
+
+
+def _loop() -> None:
+    while True:
+        alert_id, bind = _q.get()
+        _run(alert_id, bind)
+
+
+def alert_created(alert_id: int, bind) -> None:
+    """Deliver one committed alert (background worker, or inline when INLINE)."""
+    if INLINE:
+        _run(alert_id, bind)
+        return
+    global _worker
+    with _lock:
+        if _worker is None or not _worker.is_alive():
+            _worker = threading.Thread(target=_loop, daemon=True, name="anvaya-notify")
+            _worker.start()
+    _q.put((alert_id, bind))
+
+
+def _after_flush(session, _ctx) -> None:
+    ids = [a.id for a in session.new if isinstance(a, Alert) and a.id is not None]
+    if ids:
+        session.info.setdefault(_INFO, []).extend(ids)
+
+
+def _after_commit(session) -> None:
+    pending = session.info.pop(_INFO, None)
+    if not pending or not (settings.twilio_ready() or settings.whatsapp_ready()):
+        return
+    bind = session.get_bind()
+    for alert_id in pending:
+        alert_created(alert_id, bind)
+
+
+def _after_rollback(session) -> None:
+    session.info.pop(_INFO, None)
+
+
+_registered = False
+
+
+def register() -> None:
+    global _registered
+    if _registered:
+        return
+    _registered = True
+    event.listen(Session, "after_flush", _after_flush)
+    event.listen(Session, "after_commit", _after_commit)
+    event.listen(Session, "after_rollback", _after_rollback)
+
+
+register()

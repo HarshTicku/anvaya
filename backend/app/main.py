@@ -5,11 +5,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.db import SessionLocal, init_db
-from app.routers import alerts, calls, health, live, patients, reports, twilio, twilio_stream
+from app.routers import alerts, calls, health, live, patients, reports, tts_files, twilio, twilio_stream
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from app.services import notify
+    notify.register()  # alerts committed anywhere are delivered to the family
     init_db()
     from app.seed import seed
     with SessionLocal() as db:
@@ -35,3 +37,4 @@ app.include_router(reports.router)
 app.include_router(live.router)
 app.include_router(twilio.router)
 app.include_router(twilio_stream.router)
+app.include_router(tts_files.router)

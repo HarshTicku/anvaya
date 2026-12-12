@@ -60,6 +60,15 @@ def start_call(body: StartCall, db: Session = Depends(get_db)):
 
 @router.post("/patients/{pid}/ring")
 def ring(pid: int, slot: str | None = None, db: Session = Depends(get_db)):
+    p = db.get(Patient, pid)
+    if not p:
+        raise HTTPException(404, "patient not found")
+    if scheduler.has_live_call(db, p):  # a call is already on: never dial a second one
+        live = (db.query(Call).filter(Call.patient_id == pid, Call.status.in_(("in_progress", "ringing")),
+                                      (Call.status == "in_progress") | Call.twilio_sid.isnot(None))
+                .order_by(Call.id.desc()).first())
+        if live:
+            return call_dict(live)
     ringing = db.query(Call).filter_by(patient_id=pid, status="ringing").order_by(Call.id.desc()).first()
     if ringing:  # the phone is already ringing (e.g. the scheduled slot call): don't ring twice
         return call_dict(ringing)
@@ -67,6 +76,9 @@ def ring(pid: int, slot: str | None = None, db: Session = Depends(get_db)):
              state={}, transcript=[], scheduled_at=clock.now())
     db.add(c)
     db.commit()
+    if p.call_channel == "phone":
+        scheduler.place_phone_call(db, p, c)
+        db.refresh(c)
     return call_dict(c)
 
 
@@ -75,13 +87,9 @@ def incoming(pid: int, db: Session = Depends(get_db)):
     p = db.get(Patient, pid)
     if not p:
         raise HTTPException(404, "patient not found")
-    c = scheduler.ensure_due_calls(db, p)
-    if not c:
-        c = (db.query(Call).filter(Call.patient_id == pid, Call.status == "scheduled", Call.scheduled_at <= clock.now())
-             .order_by(Call.scheduled_at).first())
-        if c:
-            c.status, c.scheduled_at = "ringing", clock.now()  # ring timeout counts from now
-            db.commit()
+    if p.call_channel == "phone":
+        return None  # the server loop dials their real phone; the browser never rings for them
+    c = scheduler.ensure_due_calls(db, p) or scheduler.promote_due_retries(db, p)
     return call_dict(c) if c else None
 
 

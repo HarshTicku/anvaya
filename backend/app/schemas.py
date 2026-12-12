@@ -1,6 +1,7 @@
+import re
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 # ---------- NLU ----------
 Intent = Literal["yes", "no", "later", "taken", "not_taken", "partial", "pending", "reason", "wellbeing",
@@ -89,6 +90,14 @@ class PatientPatch(BaseModel):
     language: Literal["hi", "ta", "mr", "en"] | None = None
     phone: str | None = None
     call_channel: Literal["browser", "phone"] | None = None
+
+    @field_validator("call_times")
+    @classmethod
+    def _hhmm(cls, v):
+        for slot, t in (v or {}).items():
+            if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(t)):
+                raise ValueError(f"call time for {slot!r} must be HH:MM (00:00-23:59)")
+        return v
 
 
 class TurnOut(BaseModel):
