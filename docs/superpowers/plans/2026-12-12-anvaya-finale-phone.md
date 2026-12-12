@@ -31,6 +31,25 @@
 4. **Server restart while a phone call is ringing or live** → the scheduler never re-dials it: a `ringing`/`in_progress` call with a `twilio_sid` older than 5 min is closed (`missed`/`dropped`) instead of being re-placed. Test in Task 7.
 5. **Anvaya's own voice echoing back on speakerphone** → it never counts as barge-in unless BARGE_PEAK and BARGE_MS are met; `PHONE_BARGE_IN=false` disables barge-in entirely. Test in Task 4.
 
+## Parallel execution
+
+Tasks run in batches. Inside a batch every task owns a disjoint set of files (listed under **Files**) and codes only
+against the **Interfaces** of other tasks, so agents work concurrently in the same worktree
+(`/Users/ayush/dev/hackathon-finale`, branch `ayush/finale-phone`). Agents never run `git commit` and never edit a
+file another task in the batch owns; the coordinator commits once per batch after a code review of that batch's diff.
+Shared files (`main.py`, `config.py`, `models.py`, `.env.example`, `requirements.txt`) are edited only in Batch 0.
+
+| Batch | Tasks (parallel) | Needs |
+|---|---|---|
+| 0 | Task 1 (coordinator, alone): data, config, deps, router/loop stubs wired into `main.py` | — |
+| A | Task 2+3 (turn pipeline + codec, one agent) · Task 4 (listener) · Task 5 (telephony + webhooks) · Task 9 (dashboard) · Task 10 (projector) | Batch 0 |
+| B | Task 6 (phone session) · Task 7 (scheduler + channel rules) · Task 8 (family alerts) | Batch A |
+| C | Task 11 (stage readiness) | Batch B |
+| — | Final whole-branch review, then fixes | Batch C |
+
+After each batch: run the full backend suite and `npm run build`, dispatch a reviewer on the batch diff, fix what it
+finds, commit.
+
 ---
 
 ### Task 1: Data, config and dependencies
@@ -38,6 +57,8 @@
 **Files:**
 - Modify: `backend/app/models.py`, `backend/app/db.py`, `backend/app/config.py`, `backend/app/seed.py`, `backend/requirements.txt`, `.env.example`
 - Create: `backend/app/assets/silero_vad_v5.onnx` (copy of `frontend/node_modules/@ricky0123/vad-web/dist/silero_vad_v5.onnx`)
+- Create stubs (bodies filled by later tasks): `backend/app/routers/twilio.py` (`router = APIRouter()`), `backend/app/routers/twilio_stream.py` (`router`), `backend/app/routers/live.py` (`router`), `backend/app/services/scheduler_loop.py` (`start(app) -> None`, `stop() -> None`, no-ops), `backend/app/services/telephony.py` (signatures from Task 5 raising `NotImplementedError`)
+- Modify: `backend/app/main.py` (include the three routers; call `scheduler_loop.start(app)` / `stop()` in lifespan)
 
 **Interfaces:**
 - Produces: `Call.channel: str` (`"browser"|"phone"`, default `"browser"`), `Call.twilio_sid: str | None`; `Patient.call_channel: str` (default `"browser"`); `Alert.notified_at: datetime | None`, `Alert.notify_log: list` (JSON, default `[]`); settings fields named as in Global Constraints plus listener constants as `listen_*` floats (ms); `settings.twilio_ready() -> bool` (account SID, key pair and from-number all set); `settings.whatsapp_ready() -> bool`.
@@ -47,7 +68,7 @@
 - [ ] **Step 3:** In `seed.py`, after seeding (also on an already-seeded DB): if `DEMO_PATIENT_PHONE` is set, set Kamla's `phone` to it and `call_channel="phone"`; if `DEMO_CAREGIVER_PHONE` is set, set Rohan's `phone` to it.
 - [ ] **Step 4:** `.env.example`: document every new variable with a one-line comment.
 - [ ] **Step 5:** Run `cd backend && .venv/bin/pytest -q` → all pass. Start the API on a copy of an old SQLite DB → new columns present.
-- [ ] **Step 6:** Commit `"data: phone channel, twilio sid, alert delivery log; twilio + listener settings"`.
+- [ ] **Step 6:** (coordinator) Commit `"data: phone channel, twilio sid, alert delivery log; twilio + listener settings"`.
 
 ### Task 2: One turn pipeline
 
@@ -66,7 +87,7 @@
 
 - [ ] **Step 1:** Move the bodies; `/turn`, `/calls` (start inbound) and `/accept` call these functions. `/turn` maps `CallNotActive` → HTTP 409, `ProviderError("no_server_stt")` → 424 as today.
 - [ ] **Step 2:** Run the full suite → all pass unchanged (behaviour must not change).
-- [ ] **Step 3:** Commit `"refactor: one turn pipeline (services/turns.py) for browser and phone"`.
+- [ ] **Step 3:** (coordinator) Commit `"refactor: one turn pipeline (services/turns.py) for browser and phone"`.
 
 ### Task 3: Phone audio codec
 
@@ -84,7 +105,7 @@
 
 - [ ] **Step 1:** Implement with `audioop.ulaw2lin`, `audioop.ratecv`, `audioop.lin2ulaw`, `wave`.
 - [ ] **Step 2:** Quick check in a REPL: a cached Sarvam WAV → `wav_to_ulaw8k` → length ≈ duration × 8000 bytes.
-- [ ] **Step 3:** Commit `"phone audio: mu-law 8 kHz <-> WAV, TTS in phone format"`.
+- [ ] **Step 3:** (coordinator) Commit `"phone audio: mu-law 8 kHz <-> WAV, TTS in phone format"`.
 
 ### Task 4: Server-side listener
 
@@ -114,13 +135,12 @@ def test_resume_while_preparing(): ...               # set_preparing(True), 300 
 - [ ] **Step 2:** Run `pytest tests/test_listener.py -v` → FAIL (module missing).
 - [ ] **Step 3:** Implement `Listener` and `SileroVAD`.
 - [ ] **Step 4:** Run → PASS. Also feed one recorded phone-quality WAV from `AUDIO_DIR` through `SileroVAD` and check a spoken "haan" peaks above 0.35.
-- [ ] **Step 5:** Commit `"phone listener: Silero VAD at 8 kHz, end-of-turn, barge-in, amend (port of the browser detector)"`.
+- [ ] **Step 5:** (coordinator) Commit `"phone listener: Silero VAD at 8 kHz, end-of-turn, barge-in, amend (port of the browser detector)"`.
 
 ### Task 5: Telephony and webhooks
 
 **Files:**
-- Create: `backend/app/services/telephony.py`, `backend/app/routers/twilio.py`
-- Modify: `backend/app/main.py`
+- Modify: `backend/app/services/telephony.py`, `backend/app/routers/twilio.py` (stubs from Task 1)
 - Test: `backend/tests/test_twilio_status.py`
 
 **Interfaces:**
@@ -145,13 +165,12 @@ def test_bad_signature_rejected_when_token_set(client, monkeypatch): ...
 ```
 
 - [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `"telephony: Twilio dialing, TwiML stream hand-off, status callbacks -> retries"`.
+- [ ] **Step 5:** (coordinator) Commit `"telephony: Twilio dialing, TwiML stream hand-off, status callbacks -> retries"`.
 
 ### Task 6: Phone session (Media Streams WebSocket)
 
 **Files:**
-- Create: `backend/app/routers/twilio_stream.py`
-- Modify: `backend/app/main.py`
+- Modify: `backend/app/routers/twilio_stream.py` (stub from Task 1)
 
 **Interfaces:**
 - Consumes: `turns.start_call_turn`, `turns.run_turn` (with `tts_format="ulaw8k"`), `turns.CallNotActive`, `Listener`, `SileroVAD`, `phone_audio.*`, `telephony.hangup`, `/ack/{lang}` lines via `speech.tts(text, lang, fmt="ulaw8k")` for `templates.ACKS[lang]`.
@@ -162,13 +181,12 @@ def test_bad_signature_rejected_when_token_set(client, monkeypatch): ...
 - [ ] **Step 3:** On `stop` or socket close: if the call is still `in_progress`, mark `completed/hung_up` (once); drop any in-flight result without sending.
 - [ ] **Step 4:** Each DB operation uses its own `SessionLocal()` inside the worker thread (never share a session across threads).
 - [ ] **Step 5:** Manual check with a tunnel (`cloudflared tunnel --url http://localhost:8000`, `PUBLIC_API_URL` set) and a real phone: greeting heard, "Haan bolo" → first medicine asked. Phone utterance WAVs appear under `AUDIO_DIR/<call_id>/`.
-- [ ] **Step 6:** Commit `"phone session: Twilio Media Streams <-> listener <-> turn pipeline"`.
+- [ ] **Step 6:** (coordinator) Commit `"phone session: Twilio Media Streams <-> listener <-> turn pipeline"`.
 
 ### Task 7: Scheduler loop and channel rules
 
 **Files:**
-- Create: `backend/app/services/scheduler_loop.py`
-- Modify: `backend/app/services/scheduler.py`, `backend/app/routers/calls.py`, `backend/app/routers/patients.py`, `backend/app/main.py`
+- Modify: `backend/app/services/scheduler_loop.py` (stub from Task 1), `backend/app/services/scheduler.py`, `backend/app/routers/calls.py` (`/ring`, `/incoming` only), `backend/app/routers/patients.py` (`PatchPatient` + `patch_patient` only)
 - Test: `backend/tests/test_scheduler_loop.py`
 
 **Interfaces:**
@@ -194,13 +212,14 @@ def test_phone_patient_not_offered_to_browser(client, db): ...# /incoming -> nul
 ```
 
 - [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS; full suite → PASS.
-- [ ] **Step 5:** Commit `"scheduler: server-side loop places phone calls; no overlap; re-arm on time change; channel switch"`.
+- [ ] **Step 5:** (coordinator) Commit `"scheduler: server-side loop places phone calls; no overlap; re-arm on time change; channel switch"`.
 
 ### Task 8: Family alerts (WhatsApp + urgent call)
 
 **Files:**
 - Create: `backend/app/services/notify.py`
-- Modify: `backend/app/engine/call_engine.py` (`_alert`), `backend/app/services/retries.py`, `backend/app/engine/templates.py`, `backend/app/routers/twilio.py`, `backend/app/services/warmup.py`
+- Modify: `backend/app/engine/call_engine.py` (`_alert` only), `backend/app/services/retries.py`, `backend/app/engine/templates.py`, `backend/app/services/warmup.py`
+- Create: `backend/app/routers/tts_files.py` (`GET /tts/{key}.wav`; register in `main.py` — the one `main.py` edit outside Batch 0)
 - Test: `backend/tests/test_notify.py`
 
 **Interfaces:**
@@ -221,12 +240,12 @@ def test_missing_twilio_settings_noop(db): ...              # no exception, noti
 ```
 
 - [ ] **Step 2:** Run → FAIL. **Step 3:** Implement; add `caregiver_urgent` lines to warm-up. **Step 4:** Run → PASS; full suite → PASS.
-- [ ] **Step 5:** Commit `"alerts reach the family: WhatsApp for every alert, voice call for urgent ones"`.
+- [ ] **Step 5:** (coordinator) Commit `"alerts reach the family: WhatsApp for every alert, voice call for urgent ones"`.
 
 ### Task 9: Dashboard changes
 
 **Files:**
-- Modify: `frontend/lib/api.ts`, `frontend/components/MedicineEditor.tsx`, `frontend/components/AlertsInbox.tsx`, `frontend/app/dashboard/page.tsx`, `backend/app/routers/patients.py` (`patient_dict` adds `phone`, `call_channel`), `backend/app/routers/alerts.py` (`alert_dict` adds `notified_at`, `notify_log`)
+- Modify: `frontend/lib/api.ts`, `frontend/components/MedicineEditor.tsx`, `frontend/components/AlertsInbox.tsx`, `frontend/app/dashboard/page.tsx`, `backend/app/routers/patients.py` (`patient_dict` adds `phone`, `call_channel`; also `PatchPatient` accepts them — Task 7 later adds the side effects), `backend/app/routers/alerts.py` (`alert_dict` adds `notified_at`, `notify_log`)
 
 **Interfaces:**
 - Consumes: `PATCH /patients/{pid}` fields `phone`, `call_channel` (Task 7); alert fields (Task 8).
@@ -234,21 +253,21 @@ def test_missing_twilio_settings_noop(db): ...              # no exception, noti
 
 - [ ] **Step 1:** Editor: "Calls go to" toggle (Real phone / Browser phone) and a phone number field (E.164 hint). Patient card: next call shows a phone or browser icon; "Ring now" label reads "Calling their phone…" for phone channel. Alerts: a line like "WhatsApp ✓ Rohan · Call ✓ Rohan" or the error.
 - [ ] **Step 2:** `cd frontend && npm run build` → passes. Check in the browser against a local API.
-- [ ] **Step 3:** Commit `"dashboard: call channel + phone number, delivery status on alerts"`.
+- [ ] **Step 3:** (coordinator) Commit `"dashboard: call channel + phone number, delivery status on alerts"`.
 
 ### Task 10: Projector view
 
 **Files:**
-- Create: `frontend/app/live/[id]/page.tsx`
-- Modify: `frontend/lib/api.ts`, `backend/app/routers/calls.py`
+- Create: `frontend/app/live/[id]/page.tsx`, `frontend/lib/live.ts` (`getLive` + types; keeps `api.ts` owned by Task 9)
+- Modify: `backend/app/routers/live.py` (stub from Task 1)
 
 **Interfaces:**
-- Produces: `GET /patients/{pid}/live` → `{patient: {name, language}, call: {id, status, channel, step} | null, next_call, lines: [{speaker, text, text_en}] (last 6), meds: [{name, status}] (today's slot), alert: {priority, message, notify_log} | null (latest red, < 30 min)}`; `getLive(pid)` in `api.ts`.
+- Produces: `GET /patients/{pid}/live` → `{patient: {name, language}, call: {id, status, channel, step} | null, next_call, lines: [{speaker, text, text_en}] (last 6), meds: [{name, status}] (today's slot), alert: {priority, message, notify_log} | null (latest red, < 30 min)}`; `getLive(pid)` in `frontend/lib/live.ts`. Reads `Call.channel` / `Alert.notify_log` defensively (`getattr` default) — the fields exist after Batch 0.
 
 - [ ] **Step 1:** Endpoint built from existing transcript, `today` service and alerts.
 - [ ] **Step 2:** Page: black background, Anvaya's current line ~6xl with English below, patient's last words, medicine chips (taken green / missed red / pending grey / unclear amber), "Waiting for next call · Kamla Sharma · 19:42" when idle, full-width red URGENT banner with "WhatsApp sent · calling Rohan" from `notify_log`. Poll every 1 s.
 - [ ] **Step 3:** `npm run build` → passes; open `/live/1` during a browser call and watch chips update.
-- [ ] **Step 4:** Commit `"projector view: live call, medicine chips, urgent banner"`.
+- [ ] **Step 4:** (coordinator) Commit `"projector view: live call, medicine chips, urgent banner"`.
 
 ### Task 11: Stage readiness
 
@@ -263,4 +282,18 @@ def test_missing_twilio_settings_noop(db): ...              # no exception, noti
 - [ ] **Step 2:** `render.yaml`: add the new env vars (`sync: false`). README: phone setup section (Twilio upgrade + India geo permission, API key, number, WhatsApp sandbox join, `PUBLIC_API_URL`, tunnel for local dev).
 - [ ] **Step 3:** Runbook: pre-show checklist (Twilio balance; each caregiver phone sends any message to the WhatsApp sandbox the same morning; Supabase awake; `/health/providers` all true; Kamla on Real phone; call time set two minutes ahead), the exact demo lines, and fallbacks in order (Ring now → switch to Browser phone → dashboard-only alert).
 - [ ] **Step 4:** Real-call runs on the stage SIMs, recorded in the runbook: full Hindi demo script ×5; red-flag sentence → WhatsApp + son's phone rings; decline the call → retry scheduled; phone on speaker next to crowd noise (tune `listen_*` / `PHONE_BARGE_IN` from these runs); compare Sarvam accuracy at 8 vs 16 kHz on the saved utterances and set the default.
-- [ ] **Step 5:** Commit `"stage readiness: health flags, phone-format warm-up, deploy env, runbook"`; open PR `ayush/finale-phone` → `main`.
+- [ ] **Step 5:** (coordinator) Commit `"stage readiness: health flags, phone-format warm-up, deploy env, runbook"`; open PR `ayush/finale-phone` → `main`.
+
+### Final: End-to-end test in a real browser
+
+After the final review's fixes are in. Run the stack locally (API on SQLite, `npm run dev`), Twilio faked by an env
+switch (`TWILIO_FAKE=1`: `place_call`/`play_call`/WhatsApp record to a log instead of calling Twilio), and drive the
+real pages in a browser (built-in browser pane; Playwright MCP if connected):
+1. Dashboard: switch Kamla to Real phone, enter a number, set the evening call to one minute ahead → at that time the
+   scheduler "places" a call (fake log) and the card shows it ringing on the phone channel.
+2. Simulate the answered phone call through the API (`run_turn` with text) and watch `/live/1`: lines and medicine
+   chips update within 1–2 s.
+3. Red-flag sentence → URGENT banner on `/live/1`, alert row shows WhatsApp + Call delivery (fake), dashboard shows it.
+4. Switch Kamla back to Browser phone → `/call/1` rings on "Ring now"; the browser call still works end to end (text path).
+5. Doctor report renders. Screenshot each step; fix anything broken, rerun.
+The real Twilio call on stage SIMs stays in Task 11.
