@@ -3,28 +3,55 @@
 @tailwind utilities;
 
 @layer base {
-  html { -webkit-text-size-adjust: 100%; }
+  html { -webkit-text-size-adjust: 100%; color-scheme: light; }
   body {
-    @apply bg-zinc-50 font-sans text-zinc-900 antialiased;
-    font-feature-settings: "cv11", "ss01";
+    @apply bg-canvas font-sans text-ink antialiased;
     text-rendering: optimizeLegibility;
   }
-  ::selection { @apply bg-accent/15; }
-  :focus-visible { @apply outline-none ring-2 ring-accent/40 ring-offset-2; }
+  ::selection { @apply bg-brand/30; }
+  :focus-visible { @apply outline-none ring-2 ring-brand-500/50 ring-offset-2; }
 }
 
 @layer components {
-  .label { @apply text-[11px] font-medium uppercase tracking-label text-zinc-500; }
+  .label { @apply text-[11px] font-semibold uppercase tracking-label text-ink-600/70; }
   .btn {
-    @apply inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-zinc-200 bg-white px-3 text-[13px] font-medium text-zinc-800 transition-colors hover:border-zinc-300 hover:bg-zinc-50 disabled:opacity-50;
+    @apply inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200 bg-white px-4 text-[13px] font-semibold text-ink transition-all hover:-translate-y-px hover:border-zinc-300 hover:shadow-soft active:translate-y-0 disabled:opacity-50;
   }
   .btn-primary {
-    @apply inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg bg-accent px-3 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-50;
+    @apply inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-4 text-[13px] font-semibold text-white transition-all hover:-translate-y-px hover:bg-ink-800 hover:shadow-lift active:translate-y-0 disabled:opacity-50;
   }
-  .card { @apply rounded-xl border border-zinc-200 bg-white; }
+  .btn-lime {
+    @apply inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-brand px-4 text-[13px] font-semibold text-ink transition-all hover:-translate-y-px hover:bg-brand-300 hover:shadow-glow active:translate-y-0 disabled:opacity-50;
+  }
+  .card { @apply rounded-3xl border border-white bg-white shadow-soft; }
+  .card-dark { @apply rounded-3xl bg-ink text-white shadow-lift; }
+  .chip { @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold; }
   .field {
-    @apply w-full rounded-md border border-zinc-200 bg-white px-2 py-1.5 text-[13px] text-zinc-900 placeholder:text-zinc-400 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15;
+    @apply w-full rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-[13px] text-ink placeholder:text-zinc-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand/25;
   }
+  .scroll-thin { scrollbar-width: thin; scrollbar-color: rgba(31,42,34,0.15) transparent; }
+}
+
+/* Body map: a soft grey figure; reported areas are filled from the data (see BodyMap). */
+.body-map svg polygon { transition: fill 300ms ease, opacity 300ms ease; cursor: pointer; }
+.body-map svg polygon:hover { opacity: 0.8; }
+
+/* React Flow: match the app's look (v13 follows the OS theme by default; this page is always light) */
+.react-flow { color-scheme: light; }
+.react-flow__attribution { display: none; }
+.react-flow__controls { @apply overflow-hidden rounded-xl border border-zinc-200 shadow-soft; }
+.react-flow__controls-button { @apply border-zinc-100; }
+
+@keyframes wiggle {
+  0%, 70%, 100% { transform: rotate(0); }
+  76% { transform: rotate(14deg); }
+  82% { transform: rotate(-12deg); }
+  88% { transform: rotate(8deg); }
+  94% { transform: rotate(-4deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
 @media print {

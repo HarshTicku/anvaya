@@ -10,20 +10,54 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: [
-          "ui-sans-serif", "-apple-system", "BlinkMacSystemFont", "\"Segoe UI\"", "\"Noto Sans\"",
+          "var(--font-jakarta)", "ui-sans-serif", "-apple-system", "BlinkMacSystemFont", "\"Segoe UI\"",
           "\"Noto Sans Devanagari\"", "\"Noto Sans Tamil\"", "\"Helvetica Neue\"", "Arial", "sans-serif",
         ],
       },
       colors: {
-        // The single accent: a quiet ink-indigo, used sparingly for primary actions and links.
+        // Fresh lime: the one brand colour. Used for active states, highlights and good news.
+        brand: {
+          50: "#f5fbec",
+          100: "#e8f6d2",
+          200: "#d2eea6",
+          300: "#b4e26f",
+          DEFAULT: "#8fd14f",
+          500: "#76bd34",
+          600: "#5c9a22",
+          700: "#467519",
+        },
+        // Deep green-charcoal for dark cards and primary buttons.
+        ink: {
+          DEFAULT: "#1f2a22",
+          800: "#2b382f",
+          700: "#3a4a3e",
+          600: "#536457",
+        },
+        canvas: "#eef1ec",
+        // Kept for older screens (call, report, live): now the same green family.
         accent: {
-          DEFAULT: "#3b4fd8",
-          hover: "#3243c0",
-          soft: "#eef0fd",
-          ink: "#26338f",
+          DEFAULT: "#5c9a22",
+          hover: "#467519",
+          soft: "#e8f6d2",
+          ink: "#2b382f",
         },
       },
+      borderRadius: { "4xl": "2rem" },
+      boxShadow: {
+        soft: "0 1px 2px rgba(31,42,34,0.04), 0 8px 24px -12px rgba(31,42,34,0.12)",
+        lift: "0 2px 4px rgba(31,42,34,0.05), 0 18px 40px -16px rgba(31,42,34,0.22)",
+        glow: "0 0 0 4px rgba(143,209,79,0.25)",
+      },
       letterSpacing: { label: "0.06em" },
+      keyframes: {
+        float: { "0%,100%": { transform: "translateY(0)" }, "50%": { transform: "translateY(-8px)" } },
+        ping2: { "0%": { transform: "scale(1)", opacity: "0.6" }, "100%": { transform: "scale(2.2)", opacity: "0" } },
+      },
+      animation: {
+        float: "float 6s ease-in-out infinite",
+        "float-slow": "float 8s ease-in-out infinite",
+        ping2: "ping2 1.8s cubic-bezier(0,0,0.2,1) infinite",
+      },
     },
   },
   plugins: [],
