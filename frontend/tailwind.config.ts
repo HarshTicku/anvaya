@@ -55,6 +55,8 @@ const config: Config = {
         float: { "0%,100%": { transform: "translateY(0)" }, "50%": { transform: "translateY(-8px)" } },
         ping2: { "0%": { transform: "scale(1)", opacity: "0.6" }, "100%": { transform: "scale(2.2)", opacity: "0" } },
         marquee: { from: { transform: "translateX(0)" }, to: { transform: "translateX(-50%)" } },
+        beam: { "0%": { transform: "translateX(-100%)" }, "100%": { transform: "translateX(400%)" } },
+        dash: { to: { strokeDashoffset: "-24" } },
         shine: { "0%": { transform: "translateX(-150%) skewX(-20deg)" }, "55%,100%": { transform: "translateX(350%) skewX(-20deg)" } },
         eq: { "0%,100%": { transform: "scaleY(0.25)" }, "50%": { transform: "scaleY(1)" } },
         drift: {
@@ -68,6 +70,8 @@ const config: Config = {
         "float-slow": "float 8s ease-in-out infinite",
         ping2: "ping2 1.8s cubic-bezier(0,0,0.2,1) infinite",
         marquee: "marquee 45s linear infinite",
+        beam: "beam 1.3s linear infinite",
+        dash: "dash 0.9s linear infinite",
         "marquee-rev": "marquee 55s linear infinite reverse",
         shine: "shine 4s ease-in-out infinite",
         eq: "eq 0.9s ease-in-out infinite",
