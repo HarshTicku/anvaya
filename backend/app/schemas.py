@@ -113,3 +113,30 @@ class TurnOut(BaseModel):
     patient_text: str | None = None
     stt_provider: str | None = None
     outcome: str | None = None
+
+
+# ---------- Family voice assistant ----------
+CareKind = Literal["set_stock", "add_stock", "set_call_time", "set_med_times", "set_dose", "add_medicine",
+                   "remove_medicine", "restore_medicine", "set_limit", "ring_now"]
+Slot = Literal["morning", "evening"]
+
+
+class CareAction(BaseModel):
+    """One change the family asked for. Proposed first, applied only after they confirm."""
+    kind: CareKind
+    medicine_id: int | None = None
+    value: float | None = None          # stock count / tablets added / alert limit
+    slot: Slot | None = None            # which daily call
+    time: str | None = None             # HH:MM
+    times: list[Slot] | None = None     # when a medicine is taken
+    dose: str | None = None
+    name: str | None = None             # a new medicine's name
+    limit: Literal["sugar_min", "sugar_max", "bp_sys_min", "bp_sys_max"] | None = None
+
+
+class CareParse(BaseModel):
+    """What the family member asked for: a summary, some changes, or a yes/no to the changes proposed."""
+    intent: Literal["summary", "change", "confirm", "cancel", "unclear"]
+    period: Literal["today", "week", "month"] | None = None
+    actions: list[CareAction] = Field(default_factory=list)
+    confidence: float = 0.0

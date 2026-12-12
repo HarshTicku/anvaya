@@ -50,6 +50,16 @@
   94% { transform: rotate(-4deg); }
 }
 
+/* Voice orb (components/voice/Orb.tsx) */
+@keyframes orb-spin { to { transform: rotate(360deg); } }
+@keyframes orb-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
+@keyframes orb-talk { 0% { transform: scale(1); } 30% { transform: scale(1.07); } 55% { transform: scale(0.98); } 80% { transform: scale(1.05); } 100% { transform: scale(1); } }
+.orb-swirl { animation: orb-spin var(--spin, 11s) linear infinite; }
+.orb-swirl-rev { animation: orb-spin calc(var(--spin, 11s) * 1.6) linear infinite reverse; }
+.orb-breathe { animation: orb-breathe 4.5s ease-in-out infinite; }
+.orb-talk { animation: orb-talk 0.9s ease-in-out infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

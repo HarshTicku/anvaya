@@ -1,8 +1,10 @@
 "use client";
 // Shared state for every page in the app shell: patients, alerts and the selected patient's history,
 // refreshed every 5 s. The selected patient is remembered across pages (and reloads).
+import { AnimatePresence } from "framer-motion";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import MedicineEditor from "@/components/MedicineEditor";
+import Assistant, { type AssistantRequest } from "@/components/voice/Assistant";
 import {
   getAlerts, getCalls, getInsights, getPatients, getTimeline,
   type Alert, type CallRow, type Insight, type Patient, type TimelineDay,
@@ -20,6 +22,7 @@ type Store = {
   loaded: boolean;
   refresh: () => void;
   edit: (p: Patient) => void;      // open the schedule & medicines editor
+  ask: (r?: AssistantRequest) => void; // open "Ask Anvaya", the family's voice assistant (also ⌘K / Ctrl+K)
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -36,6 +39,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [tick, setTick] = useState(0);
   const [editing, setEditing] = useState<Patient | null>(null);
+  const [asking, setAsking] = useState<AssistantRequest | null>(null);
+  const ask = useCallback((r: AssistantRequest = {}) => setAsking(r), []);
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setAsking((a) => a ?? {}); }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
 
   useEffect(() => {
     const saved = Number(localStorage.getItem(KEY));
@@ -63,13 +76,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [p?.id, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const value = useMemo<Store>(() => ({
-    patients, alerts, p, setPid, timeline, calls, insights, offline, loaded, refresh, edit: setEditing,
-  }), [patients, alerts, p, setPid, timeline, calls, insights, offline, loaded, refresh]);
+    patients, alerts, p, setPid, timeline, calls, insights, offline, loaded, refresh, edit: setEditing, ask,
+  }), [patients, alerts, p, setPid, timeline, calls, insights, offline, loaded, refresh, ask]);
 
   return (
     <Ctx.Provider value={value}>
       {children}
       {editing && <MedicineEditor patient={editing} onClose={(changed) => { setEditing(null); if (changed) refresh(); }} />}
+      <AnimatePresence>
+        {asking && p && (
+          <Assistant key="assistant" request={asking} patient={p} patients={patients} onPatient={setPid}
+            onClose={() => setAsking(null)} onChanged={refresh} />
+        )}
+      </AnimatePresence>
     </Ctx.Provider>
   );
 }

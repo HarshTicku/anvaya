@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { useApp } from "@/lib/store";
+import Orb from "@/components/voice/Orb";
 
 type Item = { href: string; label: string; icon: JSX.Element; badge?: "alerts" };
 
@@ -69,7 +70,7 @@ export function Logo({ className = "" }: { className?: string }) {
 
 export default function Sidebar() {
   const path = usePathname();
-  const { alerts, offline } = useApp();
+  const { alerts, offline, ask } = useApp();
   const open = alerts.filter((a) => !a.acknowledged_at);
   const red = open.some((a) => a.priority === "red");
   return (
@@ -109,7 +110,15 @@ export default function Sidebar() {
           );
         })}
       </ul>
-      <div className="hidden lg:mt-auto lg:flex lg:flex-col lg:items-center lg:gap-1.5" title={offline ? "Can't reach the API" : "Refreshes every 5 seconds"}>
+      <button onClick={() => ask()} title="Ask Anvaya (⌘K)" aria-label="Ask Anvaya"
+        className="group flex shrink-0 flex-col items-center gap-1 px-2 lg:mt-auto lg:mb-5">
+        <span className="relative grid h-12 w-12 place-items-center rounded-full bg-ink shadow-lift ring-4 ring-white/25 transition-transform group-hover:scale-110 group-active:scale-95">
+          <Orb state="idle" size={30} />
+          <span className="absolute -right-1 -top-1 grid h-[18px] place-items-center rounded-full bg-white px-1 text-[9px] font-extrabold text-ink shadow-soft">⌘K</span>
+        </span>
+        <span className="hidden text-[10.5px] font-bold text-white lg:block">Ask</span>
+      </button>
+      <div className="hidden lg:flex lg:flex-col lg:items-center lg:gap-1.5" title={offline ? "Can't reach the API" : "Refreshes every 5 seconds"}>
         <span className="relative flex h-2.5 w-2.5">
           {!offline && <span className="absolute inset-0 animate-ping2 rounded-full bg-white" />}
           <span className={`relative h-2.5 w-2.5 rounded-full ${offline ? "bg-red-500" : "bg-white"}`} />

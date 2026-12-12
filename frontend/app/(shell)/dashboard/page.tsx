@@ -9,6 +9,8 @@ import BodyMap, { summarise } from "@/components/dash/BodyMap";
 import DayStrip from "@/components/dash/DayStrip";
 import StockCard from "@/components/dash/StockCard";
 import TodayMeds from "@/components/dash/TodayMeds";
+import { RotatingWord, Waveform } from "@/components/home/fx";
+import Orb from "@/components/voice/Orb";
 import { fadeUp, PatientSwitcher, Waiting } from "@/components/shell/Shared";
 import { LANG_NAME, ring, type Patient } from "@/lib/api";
 import { useApp } from "@/lib/store";
@@ -24,7 +26,7 @@ function nextCallLabel(n: Patient["next_call"]) {
 /** Today at a glance, on one screen: who, what their body told Anvaya, today's doses, the trend and stock.
  *  Everything else lives on Alerts, Health and Calls. */
 export default function Dashboard() {
-  const { p, alerts, timeline, insights, offline, edit } = useApp();
+  const { p, alerts, timeline, insights, offline, edit, ask } = useApp();
   const [rang, setRang] = useState<number | null>(null);
   // Set in the browser: the page is pre-rendered at build time, so a date computed during render would be stale.
   const [todayLabel, setTodayLabel] = useState("");
@@ -37,6 +39,7 @@ export default function Dashboard() {
   const open = alerts.filter((a) => !a.acknowledged_at);
   const cg = p.caregivers[0];
   const watch = insights.filter((i) => i.level === "watch").length;
+  const first = p.name.split(" ")[0];
 
   return (
     <div className="grid lg:h-screen lg:grid-cols-[360px_minmax(0,1fr)] lg:overflow-hidden">
@@ -65,7 +68,17 @@ export default function Dashboard() {
         <motion.div key={p.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25 }}
           className="mt-4 flex min-h-0 flex-1 flex-col tiny:mt-3">
           <div>
-            <div className="text-[16px] font-bold">{p.name}</div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0 truncate text-[16px] font-bold">{p.name}</div>
+              <button onClick={() => ask({ period: "today" })} title="Hear a spoken summary of today"
+                className="group flex shrink-0 items-center gap-2 rounded-full bg-ink py-1 pl-1 pr-3 text-[12px] font-bold text-white shadow-lift transition-transform hover:-translate-y-0.5">
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-brand text-ink transition-transform group-hover:scale-110">
+                  <svg viewBox="0 0 24 24" width={12} height={12} fill="currentColor" aria-hidden><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg>
+                </span>
+                Hear today
+                <Waveform active bars={5} className="!h-3.5 w-5 gap-[2px] [&>span]:!w-[2px]" />
+              </button>
+            </div>
             <div className="mt-0.5 text-[12.5px] text-zinc-500">
               <span className="tabular-nums">{p.age}</span> yrs · {p.city} · speaks {LANG_NAME[p.language]}
             </div>
@@ -90,10 +103,24 @@ export default function Dashboard() {
             <div className="text-[20px] font-extrabold tracking-tight tiny:text-[18px]">{p.name.split(" ")[0]}&apos;s day at a glance</div>
           </div>
           <div className="flex items-center gap-2.5">
-            <span className={`chip ${offline ? "bg-red-50 text-red-600" : "bg-white text-zinc-500 shadow-soft"}`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${offline ? "bg-red-500" : "animate-pulse bg-brand-500"}`} />
-              {offline ? "Offline" : "Live"}
-            </span>
+            {offline && (
+              <span className="chip bg-red-50 text-red-600"><span className="h-1.5 w-1.5 rounded-full bg-red-500" />Offline</span>
+            )}
+            <button onClick={() => ask()} title="Ask Anvaya by voice (⌘K)"
+              className="group relative flex h-11 items-center gap-2.5 overflow-hidden rounded-full bg-ink pl-1.5 pr-2 text-left text-white shadow-lift transition-transform hover:-translate-y-0.5">
+              <span aria-hidden className="pointer-events-none absolute inset-0 -translate-x-full animate-shine bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+              <Orb state="idle" size={30} />
+              <span className="leading-tight">
+                <span className="block text-[13px] font-bold">Ask Anvaya</span>
+                <span className="block w-[178px] overflow-hidden text-[11px] text-white/50 tiny:hidden">
+                  <RotatingWord every={2600} words={[
+                    `“How was ${first} this week?”`, "“Move the evening call to 9”",
+                    `“Set ${p.medicines[0]?.brand || "the"} stock to 30”`, `“Call ${first} now”`,
+                  ]} />
+                </span>
+              </span>
+              <kbd className="ml-1 rounded-md bg-white/10 px-1.5 py-0.5 font-sans text-[10.5px] font-semibold text-white/70">⌘K</kbd>
+            </button>
             <div className="flex items-center gap-2.5 rounded-full bg-white py-1 pl-1 pr-4 shadow-soft">
               <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-100"><Image src="/3d/man.png" alt="" width={26} height={26} /></span>
               <div className="leading-tight">

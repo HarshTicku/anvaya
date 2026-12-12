@@ -105,3 +105,38 @@ export const BCP47: Record<string, string> = { hi: "hi-IN", ta: "ta-IN", mr: "mr
 export type Ack = { text: string; audio_b64: string | null; provider: string | null };
 export const getAcks = (lang: string) => j<{ items: Ack[] }>(`/ack/${lang}`).then((r) => r.items).catch(() => [] as Ack[]);
 
+
+// ---------- Family voice assistant ----------
+export type CareAction = {
+  kind: "set_stock" | "add_stock" | "set_call_time" | "set_med_times" | "set_dose" | "add_medicine" | "remove_medicine"
+    | "restore_medicine" | "set_limit" | "ring_now";
+  medicine_id?: number; value?: number; slot?: "morning" | "evening"; time?: string; times?: ("morning" | "evening")[];
+  dose?: string; name?: string; limit?: "sugar_min" | "sugar_max" | "bp_sys_min" | "bp_sys_max";
+};
+export type CareCard = { action: CareAction; title: string; before: string; after: string; warn?: string; say: string };
+export type CareSummary = {
+  text: string; lines: string[];
+  facts: {
+    period: "today" | "week" | "month"; taken?: number; total?: number; pending?: number; pct?: number; red_flags?: number;
+    missed?: { brand: string; reason: string | null; count?: number }[];
+    symptoms?: { name: string; count: number }[]; alerts_open?: number;
+    low_stock?: { brand: string; days_left: number }[]; next_call?: { slot: string; at: string };
+  };
+};
+export type AskOut = {
+  heard: string; stt_provider: string; intent: "summary" | "change" | "confirm" | "cancel" | "unclear";
+  reply: string; proposals: CareCard[]; summary?: CareSummary; audio_b64: string | null; tts_provider: string | null;
+};
+export type ApplyOut = { reply: string; done: CareCard[]; failed: string[]; undo: CareAction[]; audio_b64: string | null; patient: Patient };
+
+export async function askAssistant(pid: number, p: { audio?: Blob; text?: string; lang: string }) {
+  const fd = new FormData();
+  if (p.audio) fd.append("audio", p.audio, "ask.wav");
+  if (p.text !== undefined) fd.append("text", p.text);
+  fd.append("lang", p.lang);
+  return j<AskOut>(`/assistant/${pid}/ask`, { method: "POST", body: fd });
+}
+export const applyAssistant = (pid: number, actions: CareAction[], lang: string) =>
+  post<ApplyOut>(`/assistant/${pid}/apply`, { actions, lang });
+export const getVoiceSummary = (pid: number, period: "today" | "week" | "month", lang: string) =>
+  j<{ summary: CareSummary; reply: string; audio_b64: string | null }>(`/assistant/${pid}/summary?period=${period}&lang=${lang}`);
