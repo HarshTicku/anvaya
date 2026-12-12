@@ -113,7 +113,8 @@ def test_tts_none_when_unavailable(client, db):
 
 def test_providers_endpoint(client):
     d = client.get("/health/providers").json()
-    assert d == {"stt": [], "tts": "browser", "nlu": "keywords"}
+    assert (d["stt"], d["tts"], d["nlu"]) == ([], "browser", "keywords")
+    assert {"telephony", "whatsapp", "public_url", "signature_check", "twilio_fake"} <= set(d)
 
 
 def test_ack_lines_per_language(client):

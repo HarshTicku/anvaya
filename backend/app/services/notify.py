@@ -12,6 +12,7 @@ import hashlib
 import logging
 import os
 import queue
+import secrets
 import threading
 from datetime import timedelta
 from html import escape
@@ -63,7 +64,7 @@ def _symptom_key(alert: Alert) -> str:
     return "_"
 
 
-def _tts_url(text: str, lang: str) -> str | None:
+def _tts_url(text: str, lang: str, private: bool = False) -> str | None:
     """Synthesize (cached) and return the public URL of the WAV, or None."""
     base = (settings.public_api_url or "").rstrip("/")
     if not base:
@@ -72,6 +73,9 @@ def _tts_url(text: str, lang: str) -> str | None:
     if not b64 or not provider:
         return None
     key = hashlib.sha1(f"{provider}|{lang}|{text}".encode()).hexdigest()  # same formula as speech.tts
+    if private:
+        # unguessable copy: the public URL must not reveal the symptom to anyone who can guess the text
+        key = hashlib.sha1(f"{key}{secrets.token_hex(16)}".encode()).hexdigest()
     path = os.path.join(settings.audio_dir, "tts", f"{key}.wav")
     if not os.path.exists(path):
         import base64
@@ -90,7 +94,7 @@ def urgent_twiml(patient, alert: Alert) -> str:
     text, text_en = T.line(lang, "caregiver_urgent", honorific=patient.honorific, symptom_word=word)
     url = None
     try:
-        url = _tts_url(text, lang)
+        url = _tts_url(text, lang, private=True)
     except Exception as e:  # noqa: BLE001
         log.warning("urgent TTS failed: %s", e)
     if url:

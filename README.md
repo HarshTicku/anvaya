@@ -53,6 +53,23 @@ Check what is active: `curl localhost:8000/health/providers`. The call screen al
 - Voice: Sarvam `bulbul:v3` (cached per line) → Gemini TTS if `GEMINI_TTS_MODEL` is set → browser speech synthesis
 - The emergency check (red-flag phrases, dangerous sugar/BP readings) is a fixed rule that runs on every answer, so it never depends on an LLM.
 
+## Real phone calls (Twilio)
+
+Anvaya can ring the patient's real phone and alert the family by WhatsApp and an urgent voice call. Without Twilio settings everything stays browser-only.
+
+1. **Twilio account**: upgrade out of trial (trial accounts can only call verified numbers) and enable **Voice > Geo permissions > India** (and any other country you call).
+2. **API key**: Console > Account > API keys > Create (Standard). Put the `SK...` SID in `TWILIO_API_KEY_SID` and the secret (shown once) in `TWILIO_API_KEY_SECRET`; also set `TWILIO_ACCOUNT_SID` (`AC...`). `TWILIO_AUTH_TOKEN` is optional and only turns on webhook signature checks.
+3. **Number**: buy or reuse a voice-capable number and set it as `TWILIO_FROM_NUMBER` (E.164, `+1...`).
+4. **WhatsApp sandbox**: Console > Messaging > Try it out > WhatsApp. Set `TWILIO_WHATSAPP_FROM=whatsapp:+14155238886` (the sandbox number shown there). Every caregiver phone must first send the sandbox join code (`join <two-words>`) to that number; re-do it if the sandbox session lapses.
+5. **`PUBLIC_API_URL`**: the https address Twilio can reach (webhooks `/twilio/voice`, `/twilio/status` and the `wss` media stream), e.g. `https://anvaya-api.onrender.com`, no trailing slash.
+6. **Demo phones** (optional): `DEMO_PATIENT_PHONE` / `DEMO_CAREGIVER_PHONE` (`+91XXXXXXXXXX`) are applied to Kamla and Rohan at start-up and switch Kamla to "Real phone".
+
+**Local dev**: `cloudflared tunnel --url http://localhost:8000`, then set `PUBLIC_API_URL` to the printed `https://...trycloudflare.com`. For testing with no Twilio at all set `TWILIO_FAKE=1`: calls and messages are logged instead of sent.
+
+The scheduler loop (scheduled calls, retries) holds a long-lived connection, so on Supabase use the direct or **session-mode** Postgres URL, not the transaction pooler on port 6543.
+
+Check readiness: `curl $PUBLIC_API_URL/health/providers` (`telephony`, `whatsapp`, `public_url`, `signature_check` should be true / set). Stage procedure: [docs/finale-runbook.md](docs/finale-runbook.md).
+
 ## How it works
 
 ```

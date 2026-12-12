@@ -2,6 +2,7 @@
 import logging
 import threading
 
+from app.config import settings
 from app.db import SessionLocal
 from app.engine import templates as T
 from app.models import Patient
@@ -30,17 +31,26 @@ def lines_for(p: Patient) -> list[str]:
     for slot in ("morning", "evening"):
         words, _ = T.close_time_words(lang, slot, (p.call_times or {}).get(slot, "08:00"))
         out.append(T.line(lang, "close_next", next_time=words, **common)[0])
-    for word in set(T.SYMPTOM_WORD.get(lang, T.SYMPTOM_WORD["en"]).values()):
-        out.append(T.line(lang, "caregiver_urgent", honorific=p.honorific, symptom_word=word)[0])
     return out
+
+
+def urgent_lines_for(p: Patient) -> list[str]:
+    """Played to the family as WAV via <Play>; never needed in phone format."""
+    lang = p.language
+    return [T.line(lang, "caregiver_urgent", honorific=p.honorific, symptom_word=word)[0]
+            for word in set(T.SYMPTOM_WORD.get(lang, T.SYMPTOM_WORD["en"]).values())]
 
 
 def _run():
     try:
         with SessionLocal() as db:
             for p in db.query(Patient).all():
-                for text in lines_for(p) + T.ACKS.get(p.language, []):
+                patient_lines = lines_for(p) + T.ACKS.get(p.language, [])
+                for text in patient_lines + urgent_lines_for(p):
                     speech.tts(text, p.language)
+                if settings.twilio_ready():
+                    for text in patient_lines:
+                        speech.tts(text, p.language, fmt="ulaw8k")
         log.info("TTS warm-up done")
     except Exception as e:  # noqa: BLE001
         log.warning("TTS warm-up failed: %s", e)
