@@ -15,6 +15,7 @@ import {
 import { VoiceIO } from "@/lib/audio";
 import { browserSttAvailable, recognizeOnce } from "@/lib/browserSpeech";
 import { pretty } from "@/lib/body";
+import { wavMs } from "@/lib/wav";
 
 type Lang = "en" | "hi";
 type Period = "today" | "week" | "month";
@@ -31,18 +32,6 @@ const SAY = {
   en: { nothing: "There's nothing waiting to confirm.", cancelled: "Okay, I won't change anything.", undone: "Undone." },
   hi: { nothing: "Abhi koi badlav baaki nahi hai.", cancelled: "Theek hai, kuch nahi badla.", undone: "Pehle jaisa kar diya." },
 };
-
-/** Length of a base64 WAV in ms (from its header), so the words can light up in time with the voice. */
-function wavMs(b64: string | null): number | null {
-  if (!b64) return null;
-  try {
-    const head = atob(b64.slice(0, 64));
-    const rate = head.charCodeAt(24) | (head.charCodeAt(25) << 8) | (head.charCodeAt(26) << 16) | (head.charCodeAt(27) << 24);
-    const byteRate = head.charCodeAt(28) | (head.charCodeAt(29) << 8) | (head.charCodeAt(30) << 16) | (head.charCodeAt(31) << 24);
-    const bytes = (b64.length * 3) / 4 - 44;
-    return rate > 0 && byteRate > 0 ? (bytes / byteRate) * 1000 : null;
-  } catch { return null; }
-}
 
 function suggestions(p: Patient, lang: Lang): string[] {
   const first = p.name.split(" ")[0];

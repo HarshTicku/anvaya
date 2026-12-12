@@ -1,4 +1,6 @@
 "use client";
+import { AnimatePresence, motion } from "framer-motion";
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -8,14 +10,16 @@ import {
 import { VoiceIO } from "@/lib/audio";
 import { browserSttAvailable, recognizeOnce } from "@/lib/browserSpeech";
 import Icon from "@/components/Icon";
+import { Logo } from "@/components/Sidebar";
+import Orb, { type OrbState } from "@/components/voice/Orb";
 
 type Phase = "idle" | "ringing" | "connecting" | "in_call" | "ended";
 type Mode = "speaking" | "listening" | "thinking";
 type Line = { speaker: "anvaya" | "patient"; text: string; text_en?: string | null; provider?: string | null };
 
 const MODE_LABEL: Record<Mode, string> = {
-  listening: "Listening — please speak",
-  speaking: "Anvaya is speaking (you can interrupt)",
+  listening: "Listening… please speak",
+  speaking: "Anvaya is speaking. You can interrupt.",
   thinking: "Understanding…",
 };
 
@@ -34,7 +38,7 @@ export default function CallPage({ params }: { params: { id: string } }) {
   const gen = useRef(0); // each call gets a generation; stale loops exit
   const callId = useRef<number | null>(null);
   const serverStt = useRef(true);
-  const bottom = useRef<HTMLDivElement>(null);
+  const log = useRef<HTMLDivElement>(null); // the transcript box
 
   useEffect(() => {
     getPatient(pid).then(setPatient).catch(() => setError("Patient not found"));
@@ -50,7 +54,8 @@ export default function CallPage({ params }: { params: { id: string } }) {
     return () => clearInterval(t);
   }, [phase, pid]);
 
-  useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [lines]);
+  // Scroll the transcript box only (scrollIntoView would also scroll the page and hide Anvaya's question).
+  useEffect(() => { const el = log.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }, [lines]);
   useEffect(() => () => { active.current = false; voice.current?.close(); }, []);
 
   const ensureVoice = async () => {
@@ -189,125 +194,157 @@ export default function CallPage({ params }: { params: { id: string } }) {
 
   const lang = patient?.language || "hi";
 
+  const orb: OrbState = mode === "listening" ? "listening" : mode === "speaking" ? "speaking" : "thinking";
+  const first = patient?.name.split(" ")[0];
+
   return (
-    <main className="flex min-h-screen flex-col bg-zinc-950 text-zinc-50 [color-scheme:dark]">
-      <header className="no-print grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-white/[0.06] px-5 py-3 text-[13px] text-zinc-400">
-        <Link href="/" className="flex items-center gap-1.5 justify-self-start hover:text-white">
-          <Icon name="arrow-left" size={15} /> Anvaya
+    <main className="relative flex min-h-screen flex-col overflow-hidden bg-[#141c16] text-white [color-scheme:dark]">
+      {/* backdrop: lime aura + dot grid, as in Ask Anvaya */}
+      <div aria-hidden className="pointer-events-none absolute -left-40 -top-40 h-[520px] w-[520px] animate-drift rounded-full bg-brand/20 blur-[120px]" />
+      <div aria-hidden className="pointer-events-none absolute -bottom-48 -right-24 h-[520px] w-[520px] animate-drift-slow rounded-full bg-emerald-400/10 blur-[130px]" />
+      <div aria-hidden className="pointer-events-none absolute inset-0 [background-image:radial-gradient(rgba(255,255,255,0.05)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_40%,black,transparent)]" />
+
+      <header className="no-print relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-5 py-4 text-[13px]">
+        <Link href="/home" className="flex items-center gap-2 justify-self-start rounded-full py-1 pl-1 pr-3 font-semibold text-white/60 transition-colors hover:bg-white/10 hover:text-white">
+          <span className="grid h-8 w-8 place-items-center rounded-full bg-brand text-white"><Logo className="h-4 w-4" /></span> Anvaya
         </Link>
-        <span className="truncate text-center text-zinc-300">
-          {patient ? <>{`${patient.name}'s phone`} <span className="text-zinc-500">· {patient.city} · {LANG_NAME[lang]}</span></> : ""}
-        </span>
-        <span />
+        {patient ? (
+          <span className="flex items-center gap-2 rounded-full bg-white/[0.06] py-1 pl-1 pr-4 ring-1 ring-white/10">
+            <Image src="/3d/old_woman.png" alt="" width={26} height={26} />
+            <span className="truncate font-semibold">{first}&apos;s phone</span>
+            <span className="hidden text-white/40 sm:inline">· {patient.city} · {LANG_NAME[lang]}</span>
+          </span>
+        ) : <span />}
+        <span className="justify-self-end text-[12px] text-white/35">{phase === "in_call" ? <span className="flex items-center gap-1.5"><span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />On call</span> : ""}</span>
       </header>
 
-      {error && (
-        <div className="mx-auto mt-4 flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm text-red-200">
-          <Icon name="alert" size={15} /> {error}
-        </div>
-      )}
+      <AnimatePresence>
+        {error && (
+          <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+            className="relative mx-auto mt-2 flex items-center gap-2 rounded-full bg-red-500/15 px-5 py-2.5 text-[15px] text-red-100 ring-1 ring-red-400/30">
+            <Icon name="alert" size={16} /> {error}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {(phase === "idle" || phase === "ended") && (
-        <section className="flex flex-1 flex-col items-center justify-center gap-12 px-6 text-center">
+        <section className="relative flex flex-1 flex-col items-center justify-center gap-10 px-6 pb-10 text-center">
           {phase === "ended" && current && (
-            <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-[0.14em] text-zinc-500">
-                <span className="h-1.5 w-1.5 rounded-full bg-zinc-500" />Call ended
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+              className="max-w-2xl rounded-[28px] bg-white/[0.05] px-8 py-6 ring-1 ring-white/10">
+              <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[12px] font-bold uppercase tracking-[0.14em] text-white/60">
+                <Icon name="phone-off" size={13} />Call ended
               </div>
-              <div lang={lang} className="mt-4 text-3xl font-medium leading-snug text-zinc-100">{current.line}</div>
-              <div className="mt-3 text-base text-zinc-500">{current.line_en}</div>
-            </div>
+              <div lang={lang} className="mt-4 text-[28px] font-bold leading-snug">{current.line}</div>
+              {current.line_en && current.line_en !== current.line && <div className="mt-2 text-[17px] text-white/45">{current.line_en}</div>}
+            </motion.div>
           )}
           <button onClick={() => begin(() => startCall(pid, "inbound"))}
-            className="group flex flex-col items-center gap-5 rounded-2xl p-2 focus-visible:ring-offset-zinc-950">
-            <span className="grid h-40 w-40 place-items-center rounded-full bg-emerald-600 text-white ring-1 ring-inset ring-white/10 transition-colors group-hover:bg-emerald-500 group-active:bg-emerald-700">
-              <Icon name="phone" size={64} strokeWidth={1.5} />
+            className="group flex flex-col items-center gap-6 rounded-full outline-none focus-visible:ring-4 focus-visible:ring-brand/40">
+            <span className="transition-transform duration-300 group-hover:scale-105 group-active:scale-95">
+              <Orb state="idle" size={190}><Icon name="phone" size={64} strokeWidth={1.5} /></Orb>
             </span>
-            <span className="text-3xl font-semibold tracking-tight">Call Anvaya</span>
+            <span className="text-[34px] font-extrabold tracking-tight">Call Anvaya</span>
           </button>
-          <p className="max-w-sm text-base leading-relaxed text-zinc-500">Press to talk to Anvaya any time. Anvaya will also ring this phone at medicine time.</p>
+          <p className="max-w-sm text-[18px] leading-relaxed text-white/50">Press to talk to Anvaya any time. Anvaya will also ring this phone at medicine time.</p>
         </section>
       )}
 
       {phase === "ringing" && incoming && (
-        <section className="flex flex-1 flex-col items-center justify-between gap-12 px-6 pb-16 pt-20 text-center">
+        <section className="relative flex flex-1 flex-col items-center justify-between gap-12 px-6 pb-16 pt-14 text-center">
           <div className="flex flex-col items-center">
-            <div className="grid h-36 w-36 place-items-center rounded-full border border-white/[0.06]">
-              <div className="grid h-28 w-28 place-items-center rounded-full bg-zinc-800 text-5xl font-medium text-zinc-100 ring-1 ring-white/10">A</div>
+            <div className="relative grid h-48 w-48 place-items-center">
+              {[0, 0.6, 1.2].map((d) => (
+                <span key={d} aria-hidden className="absolute inset-0 animate-ping2 rounded-full border-2 border-brand/50" style={{ animationDelay: `${d}s` }} />
+              ))}
+              <motion.span animate={{ rotate: [0, -8, 8, -8, 8, 0] }} transition={{ repeat: Infinity, duration: 1.2, repeatDelay: 0.8 }}
+                className="grid h-36 w-36 place-items-center rounded-full bg-gradient-to-b from-brand-300 to-brand-500 text-white shadow-glow">
+                <Logo className="h-16 w-16" />
+              </motion.span>
             </div>
-            <div className="mt-8 text-4xl font-semibold tracking-tight sm:text-5xl">Anvaya is calling…</div>
-            <div className="mt-3 flex items-center gap-2 text-xl text-zinc-400">
-              <Icon name="pill" size={20} className="text-zinc-500" />
+            <div className="mt-8 text-[44px] font-extrabold leading-tight tracking-tight sm:text-[56px]">Anvaya is calling…</div>
+            <div className="mt-4 flex items-center gap-2.5 rounded-full bg-white/[0.07] px-5 py-2 text-[20px] text-white/75 ring-1 ring-white/10">
+              <Image src={incoming.slot === "evening" ? "/3d/spiral_calendar.png" : "/3d/sun.png"} alt="" width={26} height={26} />
               {incoming.slot === "evening" ? "Evening" : "Morning"} medicine check
             </div>
           </div>
-          <div className="flex gap-20 sm:gap-28">
+          <div className="flex gap-20 sm:gap-32">
             <button onClick={() => { declineCall(incoming.id).catch(() => {}); setIncoming(null); setPhase("idle"); }}
-              className="group flex flex-col items-center gap-3 rounded-2xl p-1 focus-visible:ring-offset-zinc-950">
-              <span className="grid h-24 w-24 place-items-center rounded-full bg-red-600 text-white transition-colors group-hover:bg-red-500 group-active:bg-red-700">
+              className="group flex flex-col items-center gap-3 rounded-full outline-none focus-visible:ring-4 focus-visible:ring-red-400/40">
+              <span className="grid h-24 w-24 place-items-center rounded-full bg-red-500 text-white shadow-lg transition-transform group-hover:scale-105 group-active:scale-95">
                 <Icon name="phone-off" size={40} strokeWidth={1.6} />
               </span>
-              <span className="text-xl font-medium text-zinc-200">Decline</span>
+              <span className="text-[22px] font-semibold text-white/80">Decline</span>
             </button>
             <button onClick={() => { const id = incoming.id; setIncoming(null); begin(() => acceptCall(id)); }}
-              className="group flex flex-col items-center gap-3 rounded-2xl p-1 focus-visible:ring-offset-zinc-950">
-              <span className="grid h-24 w-24 place-items-center rounded-full bg-emerald-600 text-white transition-colors group-hover:bg-emerald-500 group-active:bg-emerald-700">
-                <Icon name="phone" size={40} strokeWidth={1.6} />
+              className="group flex flex-col items-center gap-3 rounded-full outline-none focus-visible:ring-4 focus-visible:ring-brand/40">
+              <span className="relative grid h-24 w-24 place-items-center rounded-full bg-brand text-ink shadow-glow transition-transform group-hover:scale-105 group-active:scale-95">
+                <span aria-hidden className="absolute inset-0 animate-ping2 rounded-full bg-brand/40" />
+                <motion.span animate={{ rotate: [0, -14, 14, -14, 0] }} transition={{ repeat: Infinity, duration: 0.9, repeatDelay: 0.9 }} className="relative">
+                  <Icon name="phone" size={40} strokeWidth={1.8} />
+                </motion.span>
               </span>
-              <span className="text-xl font-medium text-zinc-200">Accept</span>
+              <span className="text-[22px] font-semibold text-white">Accept</span>
             </button>
           </div>
         </section>
       )}
 
       {phase === "connecting" && (
-        <section className="flex flex-1 flex-col items-center justify-center gap-4 text-zinc-400">
-          <Icon name="phone" size={28} className="text-zinc-600" />
-          <span className="text-3xl font-medium">Connecting…</span>
+        <section className="relative flex flex-1 flex-col items-center justify-center gap-6">
+          <Orb state="thinking" size={140} />
+          <span className="text-[30px] font-bold text-white/80">Connecting…</span>
         </section>
       )}
 
       {phase === "in_call" && (
-        <section className="flex flex-1 flex-col">
-          <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
-            <div className="text-xs font-medium uppercase tracking-[0.16em] text-zinc-500">Anvaya</div>
-            <div lang={lang} className="mt-5 max-w-4xl text-[40px] font-semibold leading-[1.18] tracking-tight text-white sm:text-5xl md:text-6xl md:leading-[1.15]">
-              {current?.line}
-            </div>
-            <div className="mt-5 max-w-3xl text-lg leading-relaxed text-zinc-400">{current?.line_en}</div>
-
-            <div className="mt-12 flex flex-col items-center gap-4">
-              <div className="relative grid h-24 w-24 place-items-center">
-                <div className={`absolute inset-0 rounded-full border ${mode === "listening" ? "border-emerald-400/50 bg-emerald-400/10" : mode === "speaking" ? "border-indigo-300/30 bg-indigo-300/[0.06]" : "border-white/10"}`}
-                  style={{ transform: `scale(${1 + (mode === "listening" ? level * 0.8 : 0)})`, transition: "transform 80ms linear" }} />
-                <div className={`relative grid h-16 w-16 place-items-center rounded-full ${mode === "listening" ? "bg-emerald-500 text-white" : mode === "speaking" ? "bg-indigo-400 text-white" : "bg-zinc-800 text-zinc-300"}`}>
-                  <Icon name={mode === "listening" ? "mic" : mode === "speaking" ? "volume" : "dots"} size={26} strokeWidth={mode === "thinking" ? 3 : 1.75} />
+        <section className="relative flex flex-1 flex-col">
+          <div className="flex flex-1 flex-col items-center justify-center px-6 py-6 text-center">
+            <AnimatePresence mode="wait">
+              <motion.div key={current?.line || "…"} initial={{ opacity: 0, y: 14, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }} className="max-w-4xl">
+                <div lang={lang} className="text-[36px] font-extrabold leading-[1.18] tracking-tight sm:text-[44px] md:text-[50px] md:leading-[1.14]">
+                  {current?.line}
                 </div>
-              </div>
-              <div className="text-lg text-zinc-300">{MODE_LABEL[mode]}</div>
+                {current?.line_en && current.line_en !== current.line && (
+                  <div className="mx-auto mt-4 max-w-3xl text-[18px] leading-relaxed text-white/45">{current.line_en}</div>
+                )}
+              </motion.div>
+            </AnimatePresence>
+
+            <div className="mt-8 flex flex-col items-center gap-4">
+              <Orb state={orb} level={level} size={120}>
+                {mode === "thinking"
+                  ? <span className="flex gap-1.5">{[0, 1, 2].map((d) => <motion.span key={d} animate={{ y: [0, -6, 0] }} transition={{ repeat: Infinity, duration: 0.8, delay: d * 0.15 }} className="h-2.5 w-2.5 rounded-full bg-white" />)}</span>
+                  : <Icon name={mode === "listening" ? "mic" : "volume"} size={38} strokeWidth={1.75} />}
+              </Orb>
+              <div className={`rounded-full px-5 py-2 text-[19px] font-semibold ${mode === "listening" ? "bg-brand text-ink" : "bg-white/[0.07] text-white/80"}`}>{MODE_LABEL[mode]}</div>
             </div>
           </div>
 
           <div className="mx-auto mb-6 w-full max-w-3xl px-4">
-            <div className="max-h-56 overflow-y-auto rounded-xl border border-white/[0.07] bg-white/[0.02] px-4 py-3 text-left text-[15px]">
+            <div ref={log} className="max-h-40 space-y-2 overflow-y-auto rounded-[26px] bg-white/[0.04] p-4 ring-1 ring-white/[0.08] scroll-thin">
               {lines.map((l, i) => (
-                <div key={i} className="grid grid-cols-[4.5rem_1fr] gap-3 py-1.5">
-                  <span className={`pt-0.5 text-[11px] font-medium uppercase tracking-[0.08em] ${l.speaker === "anvaya" ? "text-indigo-300/80" : "text-zinc-500"}`}>
-                    {l.speaker === "anvaya" ? "Anvaya" : "Patient"}
-                  </span>
-                  <span className={l.speaker === "anvaya" ? "text-zinc-300" : "text-white"}>
+                <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+                  className={`flex items-end gap-2 ${l.speaker === "patient" ? "justify-end" : ""}`}>
+                  {l.speaker === "anvaya" && (
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand text-white"><Logo className="h-3.5 w-3.5" /></span>
+                  )}
+                  <span className={`max-w-[80%] px-4 py-2 text-[16px] leading-snug ${l.speaker === "anvaya"
+                    ? "rounded-[20px] rounded-bl-md bg-white/[0.08] text-white/85"
+                    : "rounded-[20px] rounded-br-md bg-brand font-semibold text-ink"}`}>
                     {l.text}
                   </span>
-                </div>
+                  {l.speaker === "patient" && <Image src="/3d/old_woman.png" alt="" width={28} height={28} className="shrink-0" />}
+                </motion.div>
               ))}
-              {lines.length === 0 && <div className="py-1.5 text-zinc-600">Transcript will appear here.</div>}
-              <div ref={bottom} />
+              {lines.length === 0 && <div className="py-1.5 text-center text-[15px] text-white/35">What you and Anvaya say will appear here.</div>}
             </div>
           </div>
 
-          <div className="flex justify-center pb-10">
+          <div className="flex justify-center pb-8">
             <button onClick={hangUp}
-              className="inline-flex h-20 items-center gap-3 rounded-full bg-red-600 px-14 text-3xl font-semibold text-white transition-colors hover:bg-red-500 active:bg-red-700 focus-visible:ring-offset-zinc-950">
+              className="inline-flex h-[72px] items-center gap-3 rounded-full bg-red-500 px-14 text-[30px] font-bold text-white shadow-lg transition-transform hover:scale-[1.03] active:scale-95">
               <Icon name="phone-off" size={30} strokeWidth={1.75} />
               End call
             </button>

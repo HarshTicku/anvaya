@@ -68,4 +68,5 @@
   .no-print { display: none !important; }
   body { background: white !important; }
   @page { size: A4; margin: 12mm; }
+  .print-exact, .print-exact * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
