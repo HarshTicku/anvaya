@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -8,8 +9,20 @@ from app.db import SessionLocal, init_db
 from app.routers import alerts, calls, health, live, patients, reports, tts_files, twilio, twilio_stream
 
 
+def _app_logging() -> None:
+    """uvicorn configures only its own loggers: show Anvaya's INFO lines (turn timings, placed calls, deliveries)."""
+    log = logging.getLogger("anvaya")
+    if not log.handlers:
+        h = logging.StreamHandler()
+        h.setFormatter(logging.Formatter("%(levelname)s:     %(name)s %(message)s"))
+        log.addHandler(h)
+        log.setLevel(logging.INFO)
+        log.propagate = False
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    _app_logging()
     from app.services import notify
     notify.register()  # alerts committed anywhere are delivered to the family
     init_db()
