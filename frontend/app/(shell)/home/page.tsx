@@ -1,62 +1,77 @@
 "use client";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import Icon from "@/components/Icon";
+import { Logo } from "@/components/Sidebar";
+import PhoneCall from "@/components/home/PhoneCall";
+import { Emoji, Marquee, Reveal, RotatingWord, SpotCard, Ticker } from "@/components/home/fx";
 import { getPatients, LANG_NAME, type Patient } from "@/lib/api";
 
-// The brief's own demo conversation (Hindi), with English below each line.
-const CALL: { who: "anvaya" | "patient"; text: string; en: string }[] = [
-  { who: "anvaya", text: "Namaste Sharma ji, main Anvaya. Subah ki dawai ka samay ho gaya. Do minute baat karein?", en: "Good morning, it's time for your medicines. Two minutes?" },
-  { who: "patient", text: "Haan bolo.", en: "Yes, go on." },
-  { who: "anvaya", text: "Metformin, safed gol goli, le li?", en: "Metformin, the round white tablet — taken?" },
-  { who: "patient", text: "Haan le li.", en: "Yes, took it." },
-  { who: "anvaya", text: "Amlodipine, chhoti safed goli, le li?", en: "Amlodipine, the small white one — taken?" },
-  { who: "patient", text: "Nahi li… chakkar aata hai isse.", en: "No… it makes me dizzy." },
-  { who: "anvaya", text: "Achha, chakkar aata hai. Main aapke bete ko bata dungi. Kab se?", en: "I see. I'll tell your son. Since when?" },
+const EASE = [0.22, 1, 0.36, 1] as const;
+
+// What patients actually say, in their own words. The ink ribbon underneath is what Anvaya writes down.
+const PHRASES = [
+  { t: "हाँ, ले ली", en: "Yes, took it", lang: "Hindi" },
+  { t: "மாத்திரை சாப்பிட்டேன்", en: "I took the tablet", lang: "Tamil" },
+  { t: "हो, गोळी घेतली", en: "Yes, took the pill", lang: "Marathi" },
+  { t: "Chakkar aata hai", en: "I feel dizzy", lang: "Hinglish" },
+  { t: "மறந்துட்டேன்", en: "I forgot", lang: "Tamil" },
+  { t: "BP वाली गोली ख़त्म", en: "BP pills ran out", lang: "Hindi" },
+  { t: "डोकं दुखतंय", en: "My head hurts", lang: "Marathi" },
+  { t: "Sugar 140 aaya", en: "Sugar was 140", lang: "Hinglish" },
+];
+const RECORDED = ["Taken", "Missed · dizziness", "Forgot", "Stock low", "Headache", "Sugar 140", "Family told", "Red flag · call now"];
+
+const STEPS = [
+  { time: "8:00 AM", emoji: "sun", title: "Anvaya calls", body: "An ordinary phone call, at the time the family chose." },
+  { time: "8:01", emoji: "speaking_head", title: "She just talks", body: "Hindi, Hinglish or a mix. No buttons, no app, no typing." },
+  { time: "8:02", emoji: "brain", title: "Every answer is understood", body: "Taken, missed, why, and symptoms. Red flags use fixed rules." },
+  { time: "8:03", emoji: "green_heart", title: "The family knows", body: "Rohan gets a WhatsApp. A red flag rings his phone." },
+  { time: "Next visit", emoji: "spiral_calendar", title: "The doctor sees 30 days", body: "One page of doses, reasons and her own words." },
 ];
 
-const FEATURES = [
-  { icon: "speaking_head", title: "Speaks their language", body: "Hindi, Tamil, Marathi or English — and understands a mix of them, accents and all." },
-  { icon: "pill", title: "Asks by name and look", body: "“Metformin, the round white tablet?” One medicine at a time, so the answer is real." },
-  { icon: "bell", title: "Family knows the same day", body: "Missed doses, side effects and low stock reach the family on WhatsApp. Red flags call them." },
-  { icon: "stethoscope", title: "A report for the doctor", body: "30 days of doses, reasons, symptoms and the patient's own words, on one page." },
-  { icon: "shield", title: "Never diagnoses", body: "Every line Anvaya speaks is written in advance. AI only reads answers — it never gives advice." },
-  { icon: "telephone_receiver", title: "Any phone works", body: "No app, no typing, no smartphone. A normal call, twice a day, at the time they choose." },
+const GREETINGS = [
+  { w: "नमस्ते", l: "Hindi" }, { w: "வணக்கம்", l: "Tamil" }, { w: "नमस्कार", l: "Marathi" }, { w: "Hello", l: "English" },
 ];
 
-const STATS = [
-  { n: "315M", l: "Indians with hypertension" },
-  { n: "101M", l: "Indians with diabetes" },
-  { n: "25–85%", l: "don't take medicines as prescribed" },
-];
-
-function CallDemo() {
-  const [n, setN] = useState(1);
-  useEffect(() => {
-    const t = setInterval(() => setN((x) => (x >= CALL.length ? 1 : x + 1)), 2200);
-    return () => clearInterval(t);
-  }, []);
+function SectionTitle({ eyebrow, title, sub }: { eyebrow: string; title: string; sub?: string }) {
   return (
-    <div className="relative h-[360px] overflow-hidden rounded-[28px] bg-white/[0.06] p-4 ring-1 ring-white/10">
-      <div className="mb-3 flex items-center gap-2 text-[12px] font-semibold text-white/60">
-        <span className="relative flex h-2 w-2"><span className="absolute inset-0 animate-ping2 rounded-full bg-brand" /><span className="relative h-2 w-2 rounded-full bg-brand" /></span>
-        Live call · Kamla Sharma · Hindi
-      </div>
-      <div className="absolute inset-x-4 bottom-4 top-12 flex flex-col justify-end gap-2.5">
-        <AnimatePresence initial={false}>
-          {CALL.map((l, idx) => ({ l, idx })).slice(Math.max(0, n - 4), n).map(({ l, idx }) => (
-            <motion.div key={idx} layout initial={{ opacity: 0, y: 16, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-              className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 ${l.who === "anvaya" ? "self-start rounded-bl-md bg-white text-ink" : "self-end rounded-br-md bg-brand text-ink"}`}>
-              <div className="text-[13.5px] font-semibold leading-snug">{l.text}</div>
-              <div className="mt-0.5 text-[11px] leading-snug opacity-60">{l.en}</div>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-10 h-16 bg-gradient-to-b from-ink to-transparent" />
+    <Reveal className="mb-5 px-1">
+      <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-brand-600">{eyebrow}</div>
+      <h2 className="mt-1.5 text-[26px] font-extrabold tracking-tight text-ink lg:text-[30px]">{title}</h2>
+      {sub && <p className="mt-1 max-w-2xl text-[14px] text-zinc-500">{sub}</p>}
+    </Reveal>
+  );
+}
+
+/** Greetings light up one after another. */
+function Greetings() {
+  const [i, setI] = useState(0);
+  useEffect(() => { const t = setInterval(() => setI((x) => (x + 1) % GREETINGS.length), 1400); return () => clearInterval(t); }, []);
+  return (
+    <div className="flex flex-wrap gap-2">
+      {GREETINGS.map((g, k) => (
+        <div key={g.l} className={`relative rounded-2xl px-4 py-2.5 transition-colors duration-500 ${k === i ? "text-ink" : "bg-zinc-50 text-zinc-400"}`}>
+          {k === i && <motion.span layoutId="greet" className="absolute inset-0 rounded-2xl bg-brand shadow-glow" transition={{ type: "spring", stiffness: 300, damping: 28 }} />}
+          <div className="relative text-[20px] font-extrabold leading-tight">{g.w}</div>
+          <div className="relative text-[10.5px] font-semibold uppercase tracking-wider opacity-70">{g.l}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Two weeks of doses: most taken, a few missed. Bars grow in when seen. */
+function DoseBars() {
+  const days = [1, 1, 1, 0.5, 1, 1, 0.5, 1, 1, 1, 0, 1, 1, 1];
+  return (
+    <div className="flex h-16 items-end gap-1.5">
+      {days.map((d, i) => (
+        <motion.span key={i} initial={{ scaleY: 0 }} whileInView={{ scaleY: 1 }} viewport={{ once: true }} transition={{ delay: 0.2 + i * 0.04, duration: 0.5, ease: EASE }}
+          className={`flex-1 origin-bottom rounded-md ${d === 1 ? "bg-brand" : d > 0 ? "bg-amber-300" : "bg-red-300"}`} style={{ height: `${Math.max(d, 0.18) * 100}%` }} />
+      ))}
     </div>
   );
 }
@@ -65,89 +80,268 @@ export default function Home() {
   const [patients, setPatients] = useState<Patient[]>([]);
   useEffect(() => { getPatients().then(setPatients).catch(() => {}); }, []);
 
+  // Cursor spotlight on the hero, written straight to CSS variables (no re-render).
+  const hero = useRef<HTMLElement>(null);
+  const spot = (e: MouseEvent) => {
+    const r = hero.current!.getBoundingClientRect();
+    hero.current!.style.setProperty("--mx", `${e.clientX - r.left}px`);
+    hero.current!.style.setProperty("--my", `${e.clientY - r.top}px`);
+  };
+
   return (
-    <div className="space-y-6 px-5 py-6 lg:px-8 lg:py-8">
-      {/* hero */}
-      <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
-        className="card-dark relative overflow-hidden rounded-[32px] p-7 lg:p-10">
-        <div aria-hidden className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-brand/20 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-32 right-10 h-80 w-80 rounded-full bg-brand/10 blur-3xl" />
-        <div className="relative grid items-center gap-10 lg:grid-cols-[1.1fr_1fr]">
+    <div className="space-y-12 overflow-x-hidden px-5 pb-12 pt-6 lg:px-8 lg:pt-8">
+      {/* ───────────── Hero ───────────── */}
+      <section ref={hero} onMouseMove={spot}
+        className="group relative overflow-hidden rounded-[36px] bg-ink px-7 py-10 text-white shadow-lift lg:px-12 lg:py-12">
+        <div aria-hidden className="pointer-events-none absolute -left-32 -top-32 h-[420px] w-[420px] animate-drift rounded-full bg-brand/25 blur-[90px]" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-40 right-0 h-[460px] w-[460px] animate-drift-slow rounded-full bg-emerald-400/15 blur-[100px]" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 [background-image:radial-gradient(rgba(255,255,255,0.09)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_45%,black,transparent)]" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+          style={{ background: "radial-gradient(520px circle at var(--mx) var(--my), rgba(143,209,79,0.13), transparent 55%)" }} />
+
+        <div className="relative grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
           <div>
-            <span className="chip bg-brand/15 text-brand-300">अन्वय · connection</span>
-            <h1 className="mt-5 text-[36px] font-extrabold leading-[1.08] tracking-tight lg:text-[52px]">
-              A daily phone call that keeps <span className="text-brand">long-term treatment</span> on track.
+            <motion.span initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
+              className="chip bg-white/[0.07] py-1.5 pl-1.5 text-[12px] text-white/80 ring-1 ring-white/10">
+              <span className="rounded-full bg-brand px-2 py-0.5 text-[10.5px] font-bold text-ink">अन्वय</span> means connection
+            </motion.span>
+
+            <h1 className="mt-6 text-[38px] font-extrabold leading-[1.12] tracking-tight lg:text-[54px] short:lg:text-[48px]">
+              {["A daily phone call", null, "that keeps treatment"].map((line, i) => (
+                <motion.span key={i} initial={{ opacity: 0, y: 24, filter: "blur(8px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                  transition={{ duration: 0.7, delay: 0.1 + i * 0.12, ease: EASE }} className="block">
+                  {line ?? <>in <RotatingWord words={["हिंदी", "தமிழ்", "मराठी", "English"]} className="-my-[0.14em] py-[0.14em] text-brand" />,</>}
+                </motion.span>
+              ))}
+              <motion.span initial={{ opacity: 0, y: 24, filter: "blur(8px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                transition={{ duration: 0.7, delay: 0.46, ease: EASE }} className="relative inline-block whitespace-nowrap">
+                on track.
+                <svg viewBox="0 0 220 16" preserveAspectRatio="none" className="absolute -bottom-2 left-0 h-3.5 w-[94%]" aria-hidden>
+                  <motion.path d="M3 11 C 45 3, 80 15, 118 8 S 190 3, 217 9" stroke="#8fd14f" strokeWidth="5" fill="none" strokeLinecap="round"
+                    initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 1.1, duration: 0.9, ease: "easeInOut" }} />
+                </svg>
+              </motion.span>
             </h1>
-            <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-white/65">
+
+            <motion.p initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6, duration: 0.6 }}
+              className="mt-6 max-w-xl text-[16px] leading-relaxed text-white/65">
               Anvaya calls older patients in their own language, checks each medicine by name and look, notes why a dose
               was missed, and tells their family the same day. Patients only speak.
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Link href="/dashboard" className="btn-lime h-11 px-6 text-[14px]">Open dashboard <Icon name="arrow-right" size={15} /></Link>
-              {patients[0] && <Link href={`/call/${patients[0].id}`} className="inline-flex h-11 items-center gap-2 rounded-full bg-white/10 px-6 text-[14px] font-semibold transition-colors hover:bg-white/20"><Icon name="phone" size={15} />Try a call</Link>}
+            </motion.p>
+
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75, duration: 0.6 }} className="mt-8 flex flex-wrap gap-3">
+              <Link href="/dashboard" className="btn-lime relative h-12 overflow-hidden px-6 text-[14px]">
+                <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-1/3 animate-shine bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+                <span className="relative flex items-center gap-1.5">Open dashboard <Icon name="arrow-right" size={15} /></span>
+              </Link>
+              {patients[0] && (
+                <Link href={`/call/${patients[0].id}`} className="group/call inline-flex h-12 items-center gap-2.5 rounded-full bg-white/10 pl-2 pr-6 text-[14px] font-semibold ring-1 ring-white/10 transition hover:bg-white/15">
+                  <span className="relative grid h-8 w-8 place-items-center rounded-full bg-white text-ink">
+                    <span className="absolute inset-0 animate-ping2 rounded-full bg-white/50" />
+                    <span className="relative group-hover/call:animate-[wiggle_1s_ease-in-out]"><Icon name="phone" size={14} /></span>
+                  </span>
+                  Try a call
+                </Link>
+              )}
+            </motion.div>
+
+            <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2">
+              {["Any phone, no app", "Hindi · Tamil · Marathi · English", "Family on WhatsApp"].map((t, i) => (
+                <motion.span key={t} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.95 + i * 0.1 }}
+                  className="flex items-center gap-1.5 text-[12.5px] font-medium text-white/55">
+                  <span className="grid h-4 w-4 place-items-center rounded-full bg-brand/20 text-brand"><Icon name="check" size={10} /></span>{t}
+                </motion.span>
+              ))}
             </div>
           </div>
+
           <div className="relative">
-            <Image src="/3d/telephone_receiver.png" alt="" width={84} height={84} className="absolute -right-5 -top-12 z-10 animate-float drop-shadow-2xl" />
-            <Image src="/3d/anatomical_heart.png" alt="" width={56} height={56} className="absolute -left-10 top-1/3 z-10 animate-float-slow drop-shadow-2xl" />
-            <Image src="/3d/pill.png" alt="" width={58} height={58} className="absolute -bottom-12 right-20 z-10 animate-float-slow drop-shadow-2xl [animation-delay:-3s]" />
-            <CallDemo />
+            <motion.div initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 1, type: "spring" }}
+              className="absolute left-[8%] top-0 z-10 hidden sm:block">
+              <Emoji name="folded_hands" size={64} eager className="animate-float drop-shadow-2xl" />
+            </motion.div>
+            <PhoneCall />
           </div>
         </div>
-      </motion.section>
-
-      {/* why */}
-      <section className="grid gap-4 sm:grid-cols-3">
-        {STATS.map((s, i) => (
-          <motion.div key={s.n} initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.08 }}
-            className="card p-6">
-            <div className="text-[34px] font-extrabold tracking-tight text-ink">{s.n}</div>
-            <div className="mt-1 text-[13.5px] text-zinc-500">{s.l}</div>
-          </motion.div>
-        ))}
       </section>
-      <p className="-mt-3 px-1 text-[11.5px] text-zinc-400">ICMR-INDIAB (Lancet Diabetes & Endocrinology, 2023); reported non-adherence ranges in Indian studies.</p>
 
-      {/* what it does */}
-      <section>
-        <h2 className="px-1 text-[22px] font-extrabold tracking-tight">What Anvaya does</h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {FEATURES.map((f, i) => (
-            <motion.div key={f.title} initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
-              transition={{ delay: (i % 3) * 0.07 }} whileHover={{ y: -4 }}
-              className="card group p-6 transition-shadow hover:shadow-lift">
-              <span className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 transition-transform group-hover:-rotate-6 group-hover:scale-105">
-                <Image src={`/3d/${f.icon}.png`} alt="" width={36} height={36} />
+      {/* ───────────── What she says → what Anvaya writes ───────────── */}
+      <section aria-label="What patients say" className="relative -mx-5 overflow-hidden py-6 lg:-mx-8">
+        <div className="-mx-[2%] w-[104%] rotate-[1.6deg] bg-ink py-3 text-white/75">
+          <Marquee reverse>
+            {RECORDED.map((t) => (
+              <span key={t} className="mx-6 flex items-center gap-3 text-[12px] font-bold uppercase tracking-[0.2em]">
+                <span className="h-1.5 w-1.5 rounded-full bg-brand" />{t}
               </span>
-              <div className="mt-4 text-[16px] font-bold">{f.title}</div>
-              <p className="mt-1.5 text-[13.5px] leading-relaxed text-zinc-500">{f.body}</p>
+            ))}
+          </Marquee>
+        </div>
+        <div className="relative -mx-[2%] -mt-9 w-[104%] -rotate-[1.4deg] bg-brand py-4 shadow-lift">
+          <Marquee>
+            {PHRASES.map((p) => (
+              <span key={p.t} className="mx-7 flex items-baseline gap-2.5 text-ink">
+                <span className="text-[22px] font-extrabold tracking-tight">{p.t}</span>
+                <span className="text-[12px] font-semibold text-ink/55">“{p.en}” · {p.lang}</span>
+                <span className="ml-5 self-center text-ink/30"><Logo className="h-4 w-4" /></span>
+              </span>
+            ))}
+          </Marquee>
+        </div>
+      </section>
+
+      {/* ───────────── Why ───────────── */}
+      <section>
+        <SectionTitle eyebrow="Why it matters" title="Long-term treatment fails quietly, at home." />
+        <div className="grid gap-4 lg:grid-cols-3">
+          <Reveal><SpotCard className="h-full p-6">
+            <Emoji name="anatomical_heart" size={84} className="absolute bottom-4 right-5 transition-transform duration-500 group-hover:scale-110" />
+            <div className="text-[44px] font-extrabold leading-none tracking-tight text-ink"><Ticker to={315} />M</div>
+            <div className="mt-2 text-[14px] text-zinc-500">Indians live with hypertension</div>
+          </SpotCard></Reveal>
+          <Reveal delay={0.08}><SpotCard className="h-full p-6">
+            <Image src="/3d/drop_of_blood.png" alt="" width={76} height={76} className="absolute bottom-5 right-6 animate-float-slow" />
+            <div className="text-[44px] font-extrabold leading-none tracking-tight text-ink"><Ticker to={101} />M</div>
+            <div className="mt-2 text-[14px] text-zinc-500">Indians live with diabetes</div>
+          </SpotCard></Reveal>
+          <Reveal delay={0.16}><SpotCard dark className="h-full p-6">
+            <div className="text-[44px] font-extrabold leading-none tracking-tight"><Ticker to={25} />–<Ticker to={85} />%</div>
+            <div className="mt-2 text-[14px] text-white/55">don&apos;t take their medicines as prescribed</div>
+            <div className="mt-5 grid gap-1.5" style={{ gridTemplateColumns: "repeat(14, minmax(0, 1fr))" }}>
+              {Array.from({ length: 28 }, (_, i) => {
+                const missed = [3, 7, 8, 12, 16, 19, 20, 24, 27].includes(i);
+                return <motion.span key={i} initial={{ opacity: 0, scale: 0 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }}
+                  transition={{ delay: 0.3 + i * 0.025 }} className={`aspect-square rounded-full ${missed ? "bg-white/15" : "bg-brand"}`} />;
+              })}
+            </div>
+          </SpotCard></Reveal>
+        </div>
+        <p className="mt-3 px-1 text-[11.5px] text-zinc-400">ICMR-INDIAB (Lancet Diabetes &amp; Endocrinology, 2023); reported non-adherence ranges in Indian studies.</p>
+      </section>
+
+      {/* ───────────── A morning ───────────── */}
+      <section>
+        <SectionTitle eyebrow="A morning with Anvaya" title="Three minutes. Everyone knows." sub="What happens between the phone ringing and the family's phone buzzing." />
+        <div className="relative grid gap-6 lg:grid-cols-5 lg:gap-4">
+          <div aria-hidden className="absolute left-[10%] right-[10%] top-[44px] hidden h-[3px] rounded-full bg-zinc-200 lg:block">
+            <motion.div initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 1.8, ease: EASE }}
+              className="h-full origin-left rounded-full bg-gradient-to-r from-brand-300 via-brand to-brand-500" />
+          </div>
+          {STEPS.map((s, i) => (
+            <motion.div key={s.title} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }}
+              transition={{ delay: 0.15 + i * 0.22, duration: 0.6, ease: EASE }}
+              className="group relative flex gap-4 lg:flex-col lg:items-center lg:text-center">
+              <div className="relative grid h-[88px] w-[88px] shrink-0 place-items-center rounded-full bg-white shadow-soft ring-[6px] ring-[#f6f7f4] transition duration-300 group-hover:scale-105 group-hover:shadow-glow">
+                <Emoji name={s.emoji} size={54} />
+                <span className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-ink text-[11px] font-bold text-brand">{i + 1}</span>
+              </div>
+              <div className="lg:mt-4">
+                <span className="chip bg-brand-50 py-0.5 text-[11px] text-brand-700">{s.time}</span>
+                <div className="mt-2 text-[16px] font-bold text-ink">{s.title}</div>
+                <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">{s.body}</p>
+              </div>
             </motion.div>
           ))}
         </div>
       </section>
 
-      {/* try it */}
-      <section className="card p-6">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="text-[18px] font-extrabold tracking-tight">Pick up a patient&apos;s phone</h2>
-            <p className="text-[13px] text-zinc-500">The call runs in the browser too. Use Chrome and allow the microphone.</p>
-          </div>
-        </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {patients.map((p) => (
-            <Link key={p.id} href={`/call/${p.id}`} className="group flex items-center gap-4 rounded-2xl border border-zinc-100 p-4 transition-all hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-soft">
-              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-50"><Image src="/3d/old_woman.png" alt="" width={32} height={32} /></span>
-              <div className="min-w-0 flex-1">
-                <div className="font-bold">{p.name}</div>
-                <div className="truncate text-[12.5px] text-zinc-500">{p.city} · speaks {LANG_NAME[p.language]} · {p.conditions.join(", ")}</div>
+      {/* ───────────── What it does ───────────── */}
+      <section>
+        <SectionTitle eyebrow="What Anvaya does" title="Built for people who will never open an app." />
+        <div className="grid gap-4 lg:grid-cols-3">
+          <Reveal className="lg:col-span-2"><SpotCard className="h-full p-6">
+            <div className="flex h-full flex-col justify-between gap-6 sm:flex-row sm:items-end">
+              <div className="max-w-xs">
+                <Emoji name="speaking_head" size={52} />
+                <div className="mt-3 text-[18px] font-bold">Speaks their language</div>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-zinc-500">Hindi, Tamil, Marathi or English — and understands a mix of them, accents and all.</p>
               </div>
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-ink text-white transition-transform group-hover:scale-110"><Icon name="phone" size={16} /></span>
-            </Link>
-          ))}
-          {patients.length === 0 && <div className="text-sm text-zinc-400">Loading patients…</div>}
+              <Greetings />
+            </div>
+          </SpotCard></Reveal>
+
+          <Reveal delay={0.08}><SpotCard className="h-full p-6">
+            <div className="flex items-center gap-3 rounded-2xl bg-zinc-50 p-3">
+              <Image src="/3d/pill.png" alt="" width={36} height={36} className="transition-transform duration-500 group-hover:rotate-[200deg]" />
+              <div className="min-w-0 text-[12px] leading-tight"><b className="text-[13.5px]">Metformin</b><div className="text-zinc-500">safed gol goli · 500 mg</div></div>
+              <span className="ml-auto grid h-6 w-6 place-items-center rounded-full bg-brand text-ink"><Icon name="check" size={12} /></span>
+            </div>
+            <div className="mt-4 text-[18px] font-bold">Asks by name and look</div>
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-zinc-500">“Metformin, the round white tablet?” One medicine at a time, so the answer is real.</p>
+          </SpotCard></Reveal>
+
+          <Reveal><SpotCard className="h-full p-6">
+            <div className="ml-auto w-fit max-w-[90%] rounded-2xl rounded-br-md bg-brand px-3 py-2 text-[12px] font-medium leading-snug text-ink shadow-soft transition-transform duration-300 group-hover:-translate-y-1">
+              Maa skipped Amlodipine today — says it makes her dizzy.
+              <div className="mt-0.5 text-right text-[10px] text-ink/50">8:03 AM ✓✓</div>
+            </div>
+            <div className="mt-4 flex items-center gap-2 text-[18px] font-bold"><Emoji name="green_heart" size={28} />Family knows the same day</div>
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-zinc-500">Missed doses, side effects and low stock reach the family on WhatsApp. Red flags call them.</p>
+          </SpotCard></Reveal>
+
+          <Reveal delay={0.08}><SpotCard className="h-full p-6">
+            <DoseBars />
+            <div className="mt-4 flex items-center gap-2 text-[18px] font-bold"><Emoji name="spiral_calendar" size={28} />A report for the doctor</div>
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-zinc-500">30 days of doses, reasons, symptoms and the patient&apos;s own words, on one page.</p>
+          </SpotCard></Reveal>
+
+          <Reveal delay={0.16}><SpotCard dark className="h-full p-6">
+            <Image src="/3d/shield.png" alt="" width={52} height={52} className="transition-transform duration-500 group-hover:scale-110" />
+            <div className="mt-3 text-[18px] font-bold">Never diagnoses</div>
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/55">Every line Anvaya speaks is written in advance. AI only reads answers — it never gives advice.</p>
+          </SpotCard></Reveal>
+
+          <Reveal className="lg:col-span-3"><SpotCard className="h-full p-6">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+              <div className="relative grid h-20 w-20 shrink-0 place-items-center rounded-3xl bg-brand-50">
+                <Emoji name="telephone_receiver" size={56} />
+              </div>
+              <div className="flex-1">
+                <div className="text-[18px] font-bold">Any phone works</div>
+                <p className="mt-1 text-[13.5px] leading-relaxed text-zinc-500">No app, no typing, no smartphone. A normal call, twice a day, at the time they choose.</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {["Feature phone", "Landline", "Smartphone", "Browser"].map((t, i) => (
+                  <motion.span key={t} initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.2 + i * 0.08 }}
+                    className="chip bg-zinc-50 py-1.5 text-[12px] text-zinc-600 ring-1 ring-zinc-100">{t}</motion.span>
+                ))}
+              </div>
+            </div>
+          </SpotCard></Reveal>
         </div>
       </section>
+
+      {/* ───────────── Try it ───────────── */}
+      <Reveal>
+        <section className="relative overflow-hidden rounded-[36px] bg-gradient-to-br from-brand-300 via-brand to-brand-500 p-7 lg:p-10">
+          <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 animate-drift rounded-full bg-white/25 blur-2xl" />
+          <div aria-hidden className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 animate-drift-slow rounded-full bg-brand-600/30 blur-3xl" />
+          <div className="relative grid items-center gap-8 lg:grid-cols-[1fr_1.2fr]">
+            <div>
+              <Emoji name="waving_hand" size={60} />
+              <h2 className="mt-3 text-[30px] font-extrabold leading-tight tracking-tight text-ink lg:text-[36px]">Pick up a patient&apos;s phone.</h2>
+              <p className="mt-2 max-w-md text-[14px] text-ink/65">The call runs in the browser too. Use Chrome, allow the microphone, and answer the way they would.</p>
+            </div>
+            <div className="grid gap-3">
+              {patients.map((p, i) => (
+                <motion.div key={p.id} initial={{ opacity: 0, x: 24 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: 0.1 + i * 0.1, ease: EASE, duration: 0.6 }}>
+                  <Link href={`/call/${p.id}`} className="group flex items-center gap-4 rounded-[24px] bg-white/90 p-3.5 pr-4 shadow-soft backdrop-blur transition-all hover:-translate-y-0.5 hover:bg-white hover:shadow-lift">
+                    <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-brand-50"><Emoji name="old_woman" size={42} /></span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[15px] font-bold text-ink">{p.name}</div>
+                      <div className="truncate text-[12.5px] text-zinc-500">{p.city} · speaks {LANG_NAME[p.language]} · {p.conditions.join(", ")}</div>
+                    </div>
+                    <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink text-brand transition-transform group-hover:scale-110">
+                      <span className="absolute inset-0 animate-ping2 rounded-full bg-ink/40" />
+                      <span className="relative group-hover:animate-[wiggle_1s_ease-in-out_infinite]"><Icon name="phone" size={17} /></span>
+                    </span>
+                  </Link>
+                </motion.div>
+              ))}
+              {patients.length === 0 && <div className="rounded-[24px] bg-white/60 p-5 text-sm text-ink/50">Loading patients…</div>}
+            </div>
+          </div>
+        </section>
+      </Reveal>
     </div>
   );
 }
