@@ -42,6 +42,8 @@ const config: Config = {
           ink: "#2b382f",
         },
       },
+      // Height breakpoints: laptop browser windows are often only ~700-800 px tall.
+      screens: { short: { raw: "(max-height: 820px)" }, tiny: { raw: "(max-height: 740px)" } },
       borderRadius: { "4xl": "2rem" },
       boxShadow: {
         soft: "0 1px 2px rgba(31,42,34,0.04), 0 8px 24px -12px rgba(31,42,34,0.12)",

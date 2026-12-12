@@ -35,7 +35,7 @@ export default function AdherenceChart({ days, badge }: { days: TimelineDay[]; b
   const overall = total ? Math.round((taken / total) * 100) : 0;
 
   return (
-    <div className="card flex h-full flex-col p-5 [@media(max-height:820px)]:py-4">
+    <div className="card flex h-full flex-col p-5 short:py-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="text-[13px] font-semibold text-zinc-500">Doses taken · 14 days</div>
@@ -43,9 +43,9 @@ export default function AdherenceChart({ days, badge }: { days: TimelineDay[]; b
         </div>
         {badge}
       </div>
-      <div className="mt-2 min-h-[100px] flex-1">
+      <div className="relative mt-2 min-h-[100px] flex-1">
         {data.length > 1 ? (
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" className="!absolute inset-0">
             <AreaChart data={data} margin={{ top: 10, right: 6, left: -22, bottom: 0 }}>
               <defs>
                 <linearGradient id="lime" x1="0" y1="0" x2="0" y2="1">

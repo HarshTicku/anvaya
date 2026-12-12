@@ -154,7 +154,7 @@ export default function HowItWorks() {
   const s = STEPS[activeId ?? picked];
 
   return (
-    <div className="flex min-h-screen flex-col gap-4 px-5 py-5 lg:h-screen lg:px-7 [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:py-4">
+    <div className="flex min-h-screen flex-col gap-4 px-5 py-5 lg:h-screen lg:px-7 short:gap-3 short:py-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="text-[12px] font-semibold uppercase tracking-label text-zinc-400">How it works</div>

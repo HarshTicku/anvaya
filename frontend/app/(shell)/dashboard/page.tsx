@@ -42,10 +42,10 @@ export default function Dashboard() {
     <div className="grid lg:h-screen lg:grid-cols-[360px_minmax(0,1fr)] lg:overflow-hidden">
       {/* ── left: who, and what their body has been telling Anvaya ─────────────────── */}
       <motion.aside initial="hidden" animate="show"
-        className="flex min-h-0 flex-col border-b border-zinc-100 bg-white px-6 py-6 [@media(max-height:820px)]:py-4 lg:rounded-r-[32px] lg:border-b-0 lg:shadow-soft">
+        className="flex min-h-0 flex-col border-b border-zinc-100 bg-white px-6 py-6 short:py-4 lg:rounded-r-[32px] lg:border-b-0 lg:shadow-soft">
         <motion.div variants={fadeUp} className="flex items-start justify-between gap-3">
           <div>
-            <h1 className="text-[26px] font-extrabold leading-tight tracking-tight">
+            <h1 className="text-[26px] font-extrabold leading-tight tracking-tight tiny:text-[22px]">
               Namaste, {cg?.name.split(" ")[0] || "there"}{" "}
               <motion.span className="inline-block origin-[70%_70%]" animate={{ rotate: [0, 16, -8, 16, 0] }} transition={{ duration: 1.6, delay: 0.6 }}>👋</motion.span>
             </h1>
@@ -60,10 +60,10 @@ export default function Dashboard() {
           </Link>
         </motion.div>
 
-        <motion.div variants={fadeUp} custom={1}><PatientSwitcher className="mt-4" /></motion.div>
+        <motion.div variants={fadeUp} custom={1}><PatientSwitcher className="mt-4 tiny:mt-3" /></motion.div>
 
         <motion.div key={p.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25 }}
-          className="mt-4 flex min-h-0 flex-1 flex-col">
+          className="mt-4 flex min-h-0 flex-1 flex-col tiny:mt-3">
           <div>
             <div className="text-[16px] font-bold">{p.name}</div>
             <div className="mt-0.5 text-[12.5px] text-zinc-500">
@@ -74,7 +74,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="mt-5 flex items-center justify-between">
+          <div className="mt-5 flex items-center justify-between tiny:mt-3">
             <h2 className="text-[15px] font-bold">Body map</h2>
             <Link href="/health" className="text-[11.5px] font-semibold text-zinc-400 transition-colors hover:text-ink">14 days · details →</Link>
           </div>
@@ -83,11 +83,11 @@ export default function Dashboard() {
       </motion.aside>
 
       {/* ── right: today, trend, stock ─────────────────────────────────────────────── */}
-      <motion.section initial="hidden" animate="show" className="flex min-h-0 min-w-0 flex-col gap-4 px-5 py-5 lg:px-6 [@media(max-height:820px)]:gap-3 [@media(max-height:820px)]:py-3">
+      <motion.section initial="hidden" animate="show" className="flex min-h-0 min-w-0 flex-col gap-4 px-5 py-5 lg:px-6 short:gap-3 short:py-3">
         <motion.header variants={fadeUp} className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="text-[12px] font-semibold uppercase tracking-label text-zinc-400">Family dashboard</div>
-            <div className="text-[20px] font-extrabold tracking-tight">{p.name.split(" ")[0]}&apos;s day at a glance</div>
+            <div className="text-[12px] font-semibold uppercase tracking-label text-zinc-400 tiny:hidden">Family dashboard</div>
+            <div className="text-[20px] font-extrabold tracking-tight tiny:text-[18px]">{p.name.split(" ")[0]}&apos;s day at a glance</div>
           </div>
           <div className="flex items-center gap-2.5">
             <span className={`chip ${offline ? "bg-red-50 text-red-600" : "bg-white text-zinc-500 shadow-soft"}`}>
@@ -121,7 +121,7 @@ export default function Dashboard() {
 
         <motion.div variants={fadeUp} custom={2}><TodayMeds p={p} /></motion.div>
 
-        <div className="grid min-h-[200px] flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_290px] [@media(max-height:820px)]:gap-3">
+        <div className="grid min-h-[180px] flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_290px] short:gap-3">
           <motion.div variants={fadeUp} custom={3} className="min-h-0">
             <AdherenceChart days={timeline} badge={
               watch ? <Link href="/health" className="chip bg-amber-50 text-amber-700 transition-colors hover:bg-amber-100"><Icon name="alert" size={12} />{watch} to watch →</Link>

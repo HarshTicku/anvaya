@@ -55,23 +55,23 @@ export default function BodyMap({ symptoms }: { symptoms: SymptomSummary[] }) {
   };
 
   return (
-    <div className="relative">
+    <div className="relative flex h-full min-h-[340px] flex-col lg:min-h-0">
       {/* faint grid lines behind the figure, as in the reference */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-6 bottom-6 flex flex-col justify-between">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-8 top-3 flex flex-col justify-between">
         {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="border-t border-dashed border-zinc-200/80" />)}
       </div>
-      <div className="body-map relative ml-1 w-[170px] py-4">
+      {/* The figure takes whatever height the column has left (the SVG is 1:2), so it never pushes the page into a scroll. */}
+      <div className="body-map relative min-h-0 flex-1 py-3 pl-1">
         <Model type="anterior" data={data} onClick={click} bodyColor="#cfd5cb" highlightedColors={COLORS}
-          style={{ width: "100%" }} svgStyle={{ filter: "drop-shadow(0 10px 18px rgba(31,42,34,0.10))" }} />
-        {/* soft floor ellipse */}
-        <div aria-hidden className="mx-auto -mt-2 h-4 w-28 rounded-[50%] border-2 border-dashed border-zinc-300/70" />
+          style={{ height: "100%", width: "auto", aspectRatio: "1 / 2", maxWidth: "55%" }}
+          svgStyle={{ filter: "drop-shadow(0 10px 18px rgba(31,42,34,0.10))" }} />
       </div>
 
       <AnimatePresence mode="wait">
         {shown ? (
           <motion.div key={shown.name} initial={{ opacity: 0, y: 8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.97 }} transition={{ duration: 0.25 }}
-            className="absolute right-0 top-14 w-[170px] rounded-2xl border border-white bg-white/90 p-3.5 shadow-lift backdrop-blur">
+            className="absolute right-0 top-10 w-[165px] rounded-2xl border border-white bg-white/90 p-3.5 shadow-lift backdrop-blur tiny:top-4 tiny:p-3">
             <div className="flex items-center gap-2.5">
               <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${shown.red ? "bg-red-50" : "bg-brand-50"}`}>
                 <Image src={`/3d/${shown.icon}.png`} alt="" width={28} height={28} />
@@ -86,13 +86,13 @@ export default function BodyMap({ symptoms }: { symptoms: SymptomSummary[] }) {
               <span className="text-[11px] text-zinc-500">in 14 days</span>
             </div>
             {(shown.quote_en || shown.quote) && (
-              <p className="mt-1.5 line-clamp-3 text-[11.5px] italic leading-snug text-zinc-600">“{shown.quote_en || shown.quote}”</p>
+              <p className="mt-1.5 line-clamp-3 text-[11.5px] italic tiny:line-clamp-2 leading-snug text-zinc-600">“{shown.quote_en || shown.quote}”</p>
             )}
             <div className="mt-1.5 text-[10.5px] text-zinc-400">Last on {new Date(shown.last).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</div>
           </motion.div>
         ) : (
           <motion.div key="none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="absolute right-0 top-14 w-[170px] rounded-2xl border border-white bg-white/90 p-3.5 text-[12px] text-zinc-500 shadow-lift">
+            className="absolute right-0 top-10 w-[165px] rounded-2xl border border-white bg-white/90 p-3.5 text-[12px] text-zinc-500 shadow-lift">
             <Image src="/3d/sparkles.png" alt="" width={26} height={26} />
             <div className="mt-1.5 font-semibold text-ink">All clear</div>
             Nothing reported in the last 14 days.
@@ -100,7 +100,7 @@ export default function BodyMap({ symptoms }: { symptoms: SymptomSummary[] }) {
         )}
       </AnimatePresence>
 
-      <div className="mt-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] font-medium text-zinc-500">
+      <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] font-medium text-zinc-500">
         <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[4px]" style={{ background: COLORS[0] }} />Once</span>
         <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[4px]" style={{ background: COLORS[2] }} />Repeating</span>
         <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[4px]" style={{ background: COLORS[3] }} />Red flag</span>
