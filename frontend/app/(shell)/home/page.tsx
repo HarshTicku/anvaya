@@ -88,9 +88,9 @@ export default function Home() {
             </div>
           </div>
           <div className="relative">
-            <Image src="/3d/telephone_receiver.png" alt="" width={84} height={84} className="absolute -left-6 -top-10 z-10 animate-float drop-shadow-2xl" />
-            <Image src="/3d/anatomical_heart.png" alt="" width={64} height={64} className="absolute -right-3 top-24 z-10 animate-float-slow drop-shadow-2xl" />
-            <Image src="/3d/pill.png" alt="" width={58} height={58} className="absolute -bottom-6 left-10 z-10 animate-float-slow drop-shadow-2xl [animation-delay:-3s]" />
+            <Image src="/3d/telephone_receiver.png" alt="" width={84} height={84} className="absolute -right-5 -top-12 z-10 animate-float drop-shadow-2xl" />
+            <Image src="/3d/anatomical_heart.png" alt="" width={56} height={56} className="absolute -left-10 top-1/3 z-10 animate-float-slow drop-shadow-2xl" />
+            <Image src="/3d/pill.png" alt="" width={58} height={58} className="absolute -bottom-12 right-20 z-10 animate-float-slow drop-shadow-2xl [animation-delay:-3s]" />
             <CallDemo />
           </div>
         </div>
