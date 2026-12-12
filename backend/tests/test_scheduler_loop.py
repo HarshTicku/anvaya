@@ -257,3 +257,48 @@ def test_start_needs_twilio(monkeypatch):
         scheduler_loop.start(None)
         return scheduler_loop._task
     assert asyncio.run(go()) is None
+
+
+def _retry(db, p, at, slot="evening", attempt=2):
+    c = Call(patient_id=p.id, direction="outbound", slot=slot, status="scheduled", scheduled_at=at, attempt=attempt)
+    db.add(c)
+    db.commit()
+    return c
+
+
+def test_retry_from_yesterday_expires_and_is_not_dialled(db, monkeypatch, phone):
+    # deploy at midnight found yesterday's 20:29 evening retry: it must not ring the patient now
+    p, placed, _ = phone
+    now = _at(monkeypatch, 12)
+    c = _retry(db, p, now - timedelta(days=1) + timedelta(hours=8, minutes=29))
+    scheduler_loop.tick(db)
+    db.refresh(c)
+    assert (c.status, c.outcome) == ("completed", "expired")
+    assert all(cid != c.id for cid, _ in placed)
+
+
+def test_retry_overdue_more_than_an_hour_expires(db, monkeypatch, phone):
+    p, placed, _ = phone
+    now = _at(monkeypatch, 12)
+    c = _retry(db, p, now - timedelta(minutes=90))
+    scheduler_loop.tick(db)
+    db.refresh(c)
+    assert (c.status, c.outcome) == ("completed", "expired")
+    assert all(cid != c.id for cid, _ in placed)
+
+
+def test_retry_just_due_still_rings(db, monkeypatch, phone):
+    p, placed, _ = phone
+    now = _at(monkeypatch, 12)
+    c = _retry(db, p, now - timedelta(minutes=5))
+    scheduler_loop.tick(db)
+    db.refresh(c)
+    assert c.status == "ringing" and any(cid == c.id for cid, _ in placed)
+
+
+def test_next_call_ignores_a_stale_retry(db, monkeypatch, phone):
+    p, _, _ = phone
+    now = _at(monkeypatch, 12)
+    _retry(db, p, now - timedelta(days=8))
+    nxt = scheduler.next_call(db, p)
+    assert nxt["kind"] == "scheduled" and nxt["at"] > now

@@ -15,6 +15,7 @@ RING_TIMEOUT = timedelta(minutes=2)   # unanswered ring -> missed -> retry +15/+
 DUE_WINDOW = timedelta(hours=2)       # don't start a morning call in the evening
 STALE_LIVE = timedelta(minutes=15)    # an "in_progress" call older than this was abandoned (tab closed, crash)
 DAILY_DIAL_CAP = 12  # dialled phone calls per patient per day; a runaway loop or abuse stops here
+RETRY_GRACE = timedelta(hours=1)      # a retry not rung within this of its time (or from an earlier day) expires
 
 
 def _slot_time(day, hhmm: str) -> datetime:
@@ -56,14 +57,36 @@ def rearm_slot(db, p: Patient, slot: str) -> None:
             c.state = {**(c.state or {}), "rearmed": True}
 
 
+def _stale_retry(c: Call, now: datetime) -> bool:
+    """Nobody rang it in time (server asleep, browser closed): ringing it hours later, or the next day at midnight,
+    helps no one."""
+    return c.scheduled_at < now - RETRY_GRACE or c.scheduled_at.date() < now.date()
+
+
+def expire_stale_retries(db, p: Patient) -> int:
+    """Close overdue retries/rechecks as 'expired' (not a miss: the patient was never rung). Caller commits."""
+    now = clock.now()
+    n = 0
+    for c in db.query(Call).filter(Call.patient_id == p.id, Call.status == "scheduled", Call.scheduled_at <= now):
+        if _stale_retry(c, now):
+            c.status, c.outcome, c.ended_at = "completed", "expired", now
+            n += 1
+    if n:
+        log.info("patient %s: %d stale retr%s expired, not rung", p.id, n, "y" if n == 1 else "ies")
+    return n
+
+
 def promote_due_retries(db, p: Patient) -> Call | None:
-    """A scheduled retry/recheck whose time has come starts ringing (unless a call is already live)."""
+    """A scheduled retry/recheck whose time has come starts ringing (unless a call is already live).
+    Retries more than RETRY_GRACE overdue, or from an earlier day, expire instead."""
     if has_live_call(db, p):
         return None
+    expired = expire_stale_retries(db, p)
     c = (db.query(Call).filter(Call.patient_id == p.id, Call.status == "scheduled", Call.scheduled_at <= clock.now())
          .order_by(Call.scheduled_at).first())
     if c:
         c.status, c.scheduled_at = "ringing", clock.now()  # ring timeout counts from now
+    if c or expired:
         db.commit()
     return c
 
@@ -152,8 +175,8 @@ def ensure_due_calls(db, p: Patient) -> Call | None:
 def next_call(db, p: Patient) -> dict | None:
     now = clock.now()
     options = []
-    retry = (db.query(Call).filter(Call.patient_id == p.id, Call.status == "scheduled")
-             .order_by(Call.scheduled_at).first())
+    retry = next((c for c in db.query(Call).filter(Call.patient_id == p.id, Call.status == "scheduled")
+                  .order_by(Call.scheduled_at) if not _stale_retry(c, now)), None)  # stale ones will expire
     if retry:
         options.append({"slot": retry.slot, "at": retry.scheduled_at, "kind": "retry", "attempt": retry.attempt})
     for day in (now.date(), now.date() + timedelta(days=1)):

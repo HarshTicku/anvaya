@@ -7,6 +7,14 @@ os.environ["OPENAI_API_KEY"] = ""
 os.environ["STT_PROVIDERS"] = "sarvam,openai,gemini"
 os.environ["TTS_PROVIDERS"] = "sarvam,openai,gemini"
 os.environ["LLM_PROVIDERS"] = "openai,gemini"
+# tests must never see real Twilio settings or phone numbers from .env (they would place real calls / WhatsApps)
+for _k in ("TWILIO_ACCOUNT_SID", "TWILIO_API_KEY_SID", "TWILIO_API_KEY_SECRET", "TWILIO_AUTH_TOKEN",
+           "TWILIO_FROM_NUMBER", "TWILIO_WHATSAPP_FROM", "PUBLIC_API_URL", "DEMO_PATIENT_PHONE",
+           "DEMO_CAREGIVER_PHONE"):
+    os.environ[_k] = ""
+os.environ["TWILIO_FAKE"] = "0"
+os.environ["PHONE_BARGE_IN"] = "true"
+os.environ["TURN_LOG"] = "0"
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
