@@ -79,7 +79,9 @@ class CallEngine:
             return self._ask()
         self._note_extra(text, r, cur)
         if r.intent == "off_topic" and cur["step"] in ("greeting_inbound", "anything_else"):
-            return self._not_health()
+            if r.extra_topic != "medicine":
+                return self._not_health()
+            r.intent = "concern"   # talk about her medicines is never "not health": the handler starts the check-in
         if r.intent == "off_topic":   # unrelated answer: ask once more, then move on (never taken as "fine")
             if self.state.get("reask", 0) >= 1:   # second time off track: move on, never loop
                 return self._low_confidence(text)
@@ -237,6 +239,10 @@ class CallEngine:
         return self._next()
 
     def _on_greeting_inbound(self, text, r: NLUResult):
+        if self._about_medicine(r):          # "dawa kha li aaj ki": she called about her medicines
+            t = self._start_checkin(r, "checkin_ack")
+            if t:
+                return t
         return self._concern(text, r)
 
     def _not_health(self) -> TurnOut:
@@ -245,13 +251,50 @@ class CallEngine:
 
     def _on_anything_else(self, text, r: NLUResult):
         if r.intent == "no":
-            return self._end("concern_recorded", outcome="concern_recorded")
+            # nothing more to say: before goodbye, cover today's doses she hasn't told us about yet
+            return self._start_checkin(r, "checkin_before_bye") or self._end("concern_recorded", outcome="concern_recorded")
+        if self._about_medicine(r):
+            t = self._start_checkin(r, "checkin_ack")
+            if t:
+                return t
         return self._concern(text, r)
+
+    # --- a patient-initiated call still covers the app's job: today's doses ---------------------------
+    @staticmethod
+    def _about_medicine(r: NLUResult) -> bool:
+        return (r.intent in ("taken", "not_taken", "partial", "pending", "correction") or r.medicine_id is not None
+                or r.extra_topic == "medicine")
+
+    def _checkin_queue(self) -> list[dict]:
+        """Doses due in this call's slot with no answer yet today (+ a pill count for those running low)."""
+        if self.state.get("checked_in") or not self.call.slot:
+            return []
+        meds = [m for m in self._due_meds()
+                if not ((ev := self._event(m.id, self.call.slot)) and ev.status in ("taken", "missed", "partial"))]
+        return ([{"step": "dose", "med": m.id} for m in meds]
+                + [{"step": "stock", "med": m.id} for m in meds if stock.days_left(m) < stock.LOW_DAYS])
+
+    def _start_checkin(self, r: NLUResult, bridge: str) -> TurnOut | None:
+        q = self._checkin_queue()
+        if not q:
+            return None
+        self.state["checked_in"] = True
+        if r.medicine_id and r.status in ("taken", "missed", "partial", "pending") and \
+                any(x["step"] == "dose" and x["med"] == r.medicine_id for x in q):
+            # she named one ("Metformin le li"): record it and don't ask about it again
+            self._save_dose(self._med(r.medicine_id), r.status)
+            q = [x for x in q if not (x["step"] == "dose" and x["med"] == r.medicine_id)]
+            if not q:
+                return self._end("concern_recorded", outcome="concern_recorded")
+        self.state["queue"] = q
+        self._say(bridge)
+        return self._next()
 
     def _concern(self, text, r: NLUResult):
         name = next((s for s in r.symptoms if s not in RED_FLAG_NAMES), None) or "concern"
         self._symptom(name, "concern", text, r.translation_en)
         self._alert("normal", "concern", f"Patient called Anvaya: \"{r.translation_en or text}\"")
+        self.state["concerns"] = self.state.get("concerns", 0) + 1
         self.state["cur"] = {"step": "anything_else", "med": None}
         if self._ack(r, fallback=None):
             return self._emit("anything_else_q")   # her own acknowledgement replaces "Likh liya."
@@ -345,6 +388,8 @@ class CallEngine:
         return self._ask()
 
     def _close(self) -> TurnOut:
+        if self.call.direction == "inbound" and self.state.get("concerns"):
+            return self._end("concern_recorded", outcome="concern_recorded")  # "...sab aapke beta ko bata dungi"
         nxt = "evening" if self.call.slot == "morning" else "morning"
         hhmm = (self.patient.call_times or {}).get(nxt, "08:00" if nxt == "morning" else "20:00")
         words, words_en = T.close_time_words(self.lang, nxt, hhmm)

@@ -27,7 +27,9 @@ EXPECT_HELP = {
     "since": "Patient says since when a symptom started. intent: reason. Put the duration in short English in extra (e.g. '2 days').",
     "wellbeing": "Patient describes sleep/appetite/energy. intent: wellbeing. wellbeing_ok: true if fine, false otherwise. Add symptoms if any.",
     "number": "Patient says a count of tablets. intent: number, value = the number. If they say they don't know / can't count / will check later, intent dont_know. If you can't tell, intent unclear.",
-    "concern": "Patient describes a health concern. intent: concern (or no if they have nothing more to say). List symptoms in English snake_case.",
+    "concern": ("Patient describes a health concern. intent: concern (or no if they have nothing more to say). List symptoms in English snake_case. "
+                "If they talk about taking or missing their medicine ('dawa kha li', 'aaj dawai nahi li'), that is not off_topic: "
+                "intent taken | not_taken | partial | pending, with medicine_id and status if they name one, and extra_topic medicine."),
 }
 
 
