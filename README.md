@@ -148,5 +148,5 @@ cd backend
 - No login: the dashboard is a single demo family.
 - Turn-based audio (~2–3 s per turn), not streaming.
 - Marathi and English work but are less tested than Hindi and Tamil.
-- Answer understanding is measured on written answers, not on real call audio. Offline (no LLM), the held-out score is 81% correct, 13% re-asked and 6% wrong, with no doses falsely recorded as taken. The cloud models have not been measured on this set yet ([backend/eval/RESULTS.md](backend/eval/RESULTS.md)).
+- Answer understanding is measured on written answers, not on real call audio. Offline (no LLM), the held-out score is 79% correct, 14% re-asked and 7% wrong on 86 scored answers, with no doses falsely recorded as taken. The cloud models have not been measured on this set yet ([backend/eval/RESULTS.md](backend/eval/RESULTS.md)).
 - Self-reported adherence: mitigated by per-medicine questions and pill-count checks, but should be validated against clinic readings in a pilot.

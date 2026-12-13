@@ -79,7 +79,7 @@ Checked and clean: file serving (`^[0-9a-f]{40}$`), secrets in git, `.env.exampl
 **Lead with:**
 1. The engine picks every line; the LLM only classifies.
 2. The red-flag rule needs no AI and confirms before ending the call.
-3. Held-out eval: 81% correct / 13% re-asked / 6% wrong, **0 false "taken"**, 11 of 12 red flags caught, 0 false red flags.
+3. Held-out eval (offline, 86 answers): 79% correct / 14% re-asked / 7% wrong, **0 false "taken"**, 11 of 12 red flags caught, 0 false red flags.
 4. Works with no AI key at all.
 5. A real phone rings, and the family gets WhatsApp plus a call.
 6. A new language is one YAML file.

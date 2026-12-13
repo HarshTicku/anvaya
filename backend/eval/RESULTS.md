@@ -1,12 +1,16 @@
-# Answer-understanding accuracy (10 Dec 2026)
+# Answer-understanding accuracy (offline numbers re-run 13 Dec 2026)
 
 `python -m eval.run_nlu` runs each written patient answer through `nlu.classify()`, the same function a live call
 uses, including the fixed red-flag check. Answers are in Hindi, Hinglish, Tamil (script and romanised), Marathi
 and English.
 
-- **Tuning set** (`nlu_cases.jsonl`, 287 answers): the keyword rules were fixed against these, so its numbers are
-  optimistic.
-- **Held-out set** (`nlu_heldout.jsonl`, 100 answers): written before any run and never tuned on. **Quote these.**
+- **Tuning set** (`nlu_cases.jsonl`, 287 answers, 241 scored): the keyword rules were fixed against these, so its
+  numbers are optimistic.
+- **Held-out set** (`nlu_heldout.jsonl`, 100 answers, 86 scored): written before any run and never tuned on.
+  **Quote these.**
+
+Anvaya no longer asks for pill counts, so the runner skips the pill-count and read-back cases (`number` and
+`confirm`). That is why fewer answers are scored than the files hold.
 
 "Re-asked" means the answer was read as unclear, so Anvaya asks again: this is slower but safe. "Wrong" means a
 field was misread.
@@ -18,8 +22,8 @@ This is what answers when no LLM can (no key, no internet, every model failed).
 | | Correct | Re-asked | Wrong | False "taken" | Red flags caught | False red flags |
 |---|---|---|---|---|---|---|
 | Before this work, tuning set | 79% | 10% | 10% | 8 | 19 of 33 | 2 |
-| Now, tuning set | 96% | 4% | 0% | 0 | 33 of 33 | 0 |
-| **Now, held-out set** | **81%** | **13%** | **6%** | **0** | **11 of 12** | **0** |
+| Now, tuning set (241) | 95% | 5% | 0% | 0 | 33 of 33 | 0 |
+| **Now, held-out set (86)** | **79%** | **14%** | **7%** | **0** | **11 of 12** | **0** |
 
 The red-flag check runs on every answer, even when an LLM answers. Before these fixes:
 
