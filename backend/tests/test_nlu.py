@@ -170,3 +170,16 @@ def test_confident_nano_does_not_wait_for_the_slower_model(monkeypatch):
     t0 = _t.monotonic()
     assert nlu.classify("haan le li", CTX).status == "taken"
     assert _t.monotonic() - t0 < 0.5
+
+
+def test_a_fast_confident_stronger_model_does_not_wait_for_slow_nano(monkeypatch):
+    import time as _t
+    monkeypatch.setattr(llm, "usable", lambda: ["openai"])
+    def oa(prompt, schema, model=None, **k):
+        if model is None:
+            _t.sleep(1.0)  # nano slow
+        return {"intent": "taken", "status": "taken", "medicine_id": 1, "confidence": 0.9}
+    monkeypatch.setattr(llm, "module", lambda n: type("M", (), {"generate_json": staticmethod(oa)}))
+    t0 = _t.monotonic()
+    assert nlu.classify("haan le li", CTX).status == "taken"
+    assert _t.monotonic() - t0 < 0.5
