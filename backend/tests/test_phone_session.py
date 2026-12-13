@@ -268,3 +268,23 @@ def test_phone_waits_as_long_as_the_question_asks(client, env, monkeypatch):
         read_until_mark(ws, "line-2")
         assert len(started) == 1
         ws.send_text(json.dumps({"event": "stop"}))
+
+
+def test_noise_during_the_goodbye_does_not_cut_it_off(client, env, monkeypatch):
+    monkeypatch.setattr(turns, "run_turn", lambda db, call, **kw: turn("Namaste", ended=True))
+    with client.websocket_connect("/twilio/stream") as ws:
+        ws.send_text(start_msg(env.call_id))
+        read_until_mark(ws, "line-1")
+        ws.send_text(json.dumps({"event": "mark", "mark": {"name": "line-1"}}))
+        _burst(ws)
+        read_until_mark(ws, "line-2")
+        _burst(ws, loud_frames=60, quiet_frames=0)   # loud over the goodbye: a cough, TV, "achha ji"
+        ws.send_text(json.dumps({"event": "mark", "mark": {"name": "line-2"}}))
+        after = []
+        try:
+            while True:
+                after.append(json.loads(ws.receive_text())["event"])
+        except Exception:  # noqa: BLE001 - the server closes the socket once it has hung up
+            pass
+    assert "clear" not in after                      # "clear" makes Twilio drop the rest of the goodbye
+    assert env.hung == [CALL_SID]

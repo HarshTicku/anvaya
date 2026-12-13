@@ -196,6 +196,8 @@ class PhoneSession:
         if not turn.line:
             return
         self.set_pause(turn)
+        if turn.ended:
+            self.listener.barge_in = False  # the goodbye is never cut off by a cough, the TV or "achha ji"
         name = await self.speak(turn.audio_b64)
         if turn.ended:
             self.ended = True

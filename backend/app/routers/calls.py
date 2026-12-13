@@ -66,6 +66,7 @@ def ring(pid: int, slot: str | None = None, db: Session = Depends(get_db)):
     p = db.get(Patient, pid)
     if not p:
         raise HTTPException(404, "patient not found")
+    scheduler.end_abandoned_browser_calls(db, p)  # a closed tab must not block this ring
     if scheduler.has_live_call(db, p):  # a call is already on: never dial a second one
         live = (db.query(Call).filter(Call.patient_id == pid, Call.status.in_(("in_progress", "ringing")),
                                       (Call.status == "in_progress") | Call.twilio_sid.isnot(None))
@@ -129,18 +130,6 @@ def end(cid: int, db: Session = Depends(get_db)):
         c.status, c.outcome, c.ended_at = "completed", c.outcome or "hung_up", clock.now()
         db.commit()
     return call_dict(c)
-
-
-# TEMP-LOG (untracked, remove before commit): per-turn timing/debug log -> $ANVAYA_TURN_LOG and stdout
-import logging as _tl_logging, os as _tl_os, time as _tl_time  # TEMP-LOG
-_tl = _tl_logging.getLogger("anvaya.turnlog")  # TEMP-LOG
-if not _tl.handlers:  # TEMP-LOG
-    _tl.setLevel(_tl_logging.INFO); _tl.propagate = False  # TEMP-LOG
-    _tl.addHandler(_tl_logging.StreamHandler())  # TEMP-LOG
-    if _tl_os.environ.get("ANVAYA_TURN_LOG"):  # TEMP-LOG
-        _tl_os.makedirs(_tl_os.path.dirname(_tl_os.environ["ANVAYA_TURN_LOG"]), exist_ok=True)  # TEMP-LOG
-        _fh = _tl_logging.FileHandler(_tl_os.environ["ANVAYA_TURN_LOG"])  # TEMP-LOG
-        _fh.setFormatter(_tl_logging.Formatter("%(asctime)s %(message)s")); _tl.addHandler(_fh)  # TEMP-LOG
 
 
 @router.post("/calls/{cid}/turn", response_model=TurnOut)

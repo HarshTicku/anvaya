@@ -63,7 +63,7 @@ def test_baad_mein(db, kamla):
 
 def test_red_flag_ends_call(db, kamla):
     call = new_call(db, kamla)
-    turns = run(db, call, ["haan bolo", "seene mein dard hai"])
+    turns = run(db, call, ["haan bolo", "seene mein dard hai", "haan"])   # confirmed, then ends
     assert turns[-1].ended
     assert turns[-1].line == "Yeh zaroori hai. Main abhi aapke bete ko bata rahi hoon. Takleef badhe toh 108 par call karein."
     assert db.query(Alert).filter_by(call_id=call.id, priority="red").count() == 1
@@ -72,7 +72,7 @@ def test_red_flag_ends_call(db, kamla):
 
 def test_sugar_reading_red_flag(db, kamla):
     call = new_call(db, kamla)
-    turns = run(db, call, ["haan bolo", "haan le li, aaj sugar 320 aaya"])
+    turns = run(db, call, ["haan bolo", "haan le li, aaj sugar 320 aaya", "haan"])
     assert turns[-1].ended and call.outcome == "red_flag"
 
 

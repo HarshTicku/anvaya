@@ -58,6 +58,8 @@ export const getIncoming = (patientId: number) => j<{ id: number; slot: string; 
 export const acceptCall = (id: number) => post<{ call_id: number; turn: Turn }>(`/calls/${id}/accept`);
 export const declineCall = (id: number) => post(`/calls/${id}/decline`);
 export const endCall = (id: number) => post(`/calls/${id}/end`);
+// Sent as the page is being left: keepalive lets the request finish after the tab is gone.
+export const abandonCall = (id: number) => fetch(`${API}/calls/${id}/end`, { method: "POST", keepalive: true }).catch(() => {});
 export const ring = (patientId: number) => post(`/patients/${patientId}/ring`);
 export const retryNow = (callId: number) => post(`/calls/${callId}/retry-now`);
 export const getAlerts = () => j<Alert[]>("/alerts");

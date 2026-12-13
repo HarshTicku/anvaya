@@ -209,3 +209,21 @@ def test_demo_switch_asks_sleep_and_appetite_on_the_evening_call(talk, monkeypat
     talk.open("evening")
     talk(YES)
     assert "neend" in talk(TOOK)
+
+
+def test_goodbye_does_not_say_very_good_after_a_problem(talk):
+    miss_first(talk)
+    talk(FORGOT, "bhool gayi")
+    for _ in range(8):
+        line = talk(YES)
+        if talk.turn.ended:
+            break
+    assert talk.turn.ended and "Bahut achha" not in line and "phir baat karenge" in line
+
+
+def test_goodbye_still_says_very_good_when_all_is_well(talk):
+    for _ in range(8):
+        line = talk(YES)
+        if talk.turn.ended:
+            break
+    assert talk.turn.ended and "Bahut achha ji." in line

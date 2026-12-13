@@ -42,6 +42,6 @@ def test_whole_hindi_call_without_any_llm(db, kamla, no_llm):
 
 def test_red_flag_without_any_llm(db, kamla, no_llm):
     call = new_call(db, kamla)
-    turns = run(db, call, ["haan bolo", "seene mein dard ho raha hai"])
+    turns = run(db, call, ["haan bolo", "seene mein dard ho raha hai", "haan"])
     assert turns[-1].ended and "108" in turns[-1].line
     assert db.query(Alert).filter_by(call_id=call.id, priority="red").count() == 1

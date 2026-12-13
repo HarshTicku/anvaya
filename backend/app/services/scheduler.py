@@ -22,6 +22,20 @@ def _slot_time(day, hhmm: str) -> datetime:
     h, m = map(int, hhmm.split(":"))
     return datetime.combine(day, time(h, m))
 
+# A live browser call says or hears something at least every ~60 s (silence prompts, the longest answer).
+IDLE_BROWSER_CALL = timedelta(seconds=75)
+
+
+def end_abandoned_browser_calls(db, p: Patient) -> None:
+    """End browser calls that have gone quiet (tab closed, crash). Phone calls are Twilio's to end."""
+    now = clock.now()
+    for c in db.query(Call).filter(Call.patient_id == p.id, Call.status == "in_progress", Call.twilio_sid.is_(None)).all():
+        lines = c.transcript or []
+        last = datetime.fromisoformat(lines[-1]["ts"]) if lines else (c.started_at or c.scheduled_at)
+        if last and now - last > IDLE_BROWSER_CALL:
+            c.status, c.outcome, c.ended_at = "completed", c.outcome or "hung_up", now
+    db.commit()
+
 
 def has_live_call(db, p: Patient) -> bool:
     """A call is on right now: in progress (and not abandoned: older than STALE_LIVE), or ringing on the phone

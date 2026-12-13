@@ -9,6 +9,8 @@ State (call.state):
 """
 import copy
 
+from sqlalchemy import event as sa_event
+from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from app import clock
@@ -25,9 +27,9 @@ LOW_CONF = 0.6
 RED_FLAG_NAMES = set(kw.RED_FLAGS)
 EXPECT = {"greeting": "yes_no", "dose": "dose", "reason": "reason", "reason_same": "same_reason", "since": "since",
           "wellbeing_sleep": "wellbeing", "wellbeing_appetite": "wellbeing", "wellbeing_followup": "concern",
-          "greeting_inbound": "concern", "anything_else": "concern"}
+          "greeting_inbound": "concern", "anything_else": "concern", "confirm_flag": "emergency"}
 # How long a pause ends the answer: short for yes/no, long for open questions (others: 1.5 s).
-PAUSE_MS = {"greeting": 1000, "dose": 1000, "reason_same": 1000,
+PAUSE_MS = {"greeting": 1000, "dose": 1000, "reason_same": 1000, "confirm_flag": 1500,
             "since": 1500, "wellbeing_sleep": 1500, "wellbeing_appetite": 1500,
             "reason": 2200, "wellbeing_followup": 2200, "anything_else": 2200, "greeting_inbound": 2200}
 VAGUE_WORDS = 4  # a bad sleep/appetite answer this short ("kharab thi") gets one follow-up question
@@ -61,6 +63,8 @@ class CallEngine:
 
     def handle(self, text: str | None, event: str = "speech", confidence: float = 1.0) -> TurnOut:
         text = (text or "").strip()
+        if event != "speech" and self.state["cur"]["step"] == "confirm_flag":
+            return self._red_flag_end(**self.state["pending"])   # no answer to "is it happening now?" counts as yes
         if event == "silence":
             return self._silence()
         if event == "noisy":
@@ -71,9 +75,13 @@ class CallEngine:
         r = nlu.classify(text, self._ctx(cur))
         self._log("patient", text, r.translation_en)
 
+        if cur["step"] == "confirm_flag":
+            return self._confirm_answer(text, r, confidence)
         flag = self._red_flag(text, r)
         if flag:
-            return self._red_flag_end(flag, text, r)
+            if flag in self.state.get("denied_flags", []):   # said no, then brought it up again: believe it
+                return self._red_flag_end(flag, text, r.translation_en)
+            return self._ask_flag(flag, text, r)
         if r.intent == "correction" and r.medicine_id and r.status:
             self._apply_correction(r.medicine_id, r.status, kw.detect_slot(text) or self.call.slot)
             return self._ask()
@@ -312,13 +320,37 @@ class CallEngine:
             return flags[0]
         return kw.reading_out_of_limits(text, r.value, self.patient.limits or {})
 
-    def _red_flag_end(self, flag: str, text: str, r: NLUResult) -> TurnOut:
-        self._symptom(flag, "concern", text, r.translation_en)
+    def _ask_flag(self, flag: str, text: str, r: NLUResult) -> TurnOut:
+        """Check once before ending the call: a misheard or unusual phrase must not end it on its own."""
+        note = Alert(patient_id=self.patient.id, call_id=self.call.id, priority="normal", type="concern", created_at=clock.now(),
+                     message=f"Possible {RED_FLAG_EN.get(flag, flag)}: \"{r.translation_en or text}\". Anvaya is asking to confirm.")
+        self.db.add(note)
+        self.db.flush()
+        cur = self.state["cur"]
+        self.state["pending"] = {"flag": flag, "text": text, "said_en": r.translation_en}
+        self.state["asked_from"], self.state["note_id"] = cur, note.id
+        self.state["cur"] = {"step": "confirm_flag", "med": cur.get("med")}
+        return self._ask()
+
+    def _confirm_answer(self, text: str, r: NLUResult, confidence: float) -> TurnOut:
+        said_no = r.intent in ("no", "not_taken") and min(confidence, r.confidence) >= LOW_CONF
+        denied = not self._red_flag(text, r) and not kw.unsure_or_ongoing(text) and (said_no or bool(kw.negated_red_flags(text)))
+        if not denied:   # yes, unclear, "don't know", "it hasn't stopped": treat it as real
+            return self._red_flag_end(**self.state["pending"])
+        flag = self.state["pending"]["flag"]
+        note = self.db.get(Alert, self.state["note_id"])
+        note.message = note.message.replace("Anvaya is asking to confirm.", "Asked to confirm, patient said no.")
+        self.state["denied_flags"] = [*self.state.get("denied_flags", []), flag]
+        self.state["cur"] = self.state["asked_from"]
+        return self._ask()
+
+    def _red_flag_end(self, flag: str, text: str, said_en: str | None) -> TurnOut:
+        self._symptom(flag, "concern", text, said_en)
         cg = self.patient.caregivers[0] if self.patient.caregivers else None
         who = f"{cg.name} ({cg.relation})" if cg else "caregiver"
         self._alert("red", "red_flag",
-                    f"RED FLAG: {RED_FLAG_EN.get(flag, flag)}. Patient said: \"{r.translation_en or text}\""
-                    + (f" ({text})" if r.translation_en else "") + f". Anvaya told them to call 108 if worse; notifying {who}.")
+                    f"RED FLAG: {RED_FLAG_EN.get(flag, flag)}. Patient said: \"{said_en or text}\""
+                    + (f" ({text})" if said_en else "") + f". Anvaya told them to call 108 if worse; notifying {who}.")
         return self._end("red_flag", outcome="red_flag")
 
     def _apply_correction(self, med_id: int, status: str, slot: str | None):
@@ -371,16 +403,28 @@ class CallEngine:
                         f"{m.brand}: {m.stock} tablets left (~{f['days_left']} days). Please arrange a refill.")
 
     def _close(self) -> TurnOut:
+        key = "close_next_plain" if self._had_problem() else "close_next"   # no "very good" after bad news
         self._alert_low_stock()
         nxt = "evening" if self.call.slot == "morning" else "morning"
         hhmm = (self.patient.call_times or {}).get(nxt, "08:00" if nxt == "morning" else "20:00")
         words, words_en = T.close_time_words(self.lang, nxt, hhmm)
-        return self._end("close_next", outcome="completed", next_time=words, next_time_en=words_en)
+        return self._end(key, outcome="completed", next_time=words, next_time_en=words_en)
+
+    def _had_problem(self) -> bool:
+        """Did this call turn up anything wrong: a missed or unclear medicine, a symptom, a concern?"""
+        mine = {"call_id": self.call.id}
+        return bool(self.db.query(Symptom).filter_by(**mine).first() or self.db.query(Alert).filter_by(**mine).first()
+                    or self.db.query(DoseEvent).filter_by(**mine).filter(DoseEvent.status != "taken").first())
 
     def _ask(self) -> TurnOut:
         cur = self.state["cur"]
         step, med = cur["step"], (self._med(cur["med"]) if cur.get("med") else None)
         p = self.patient
+        if step == "confirm_flag":
+            flag = self.state["pending"]["flag"]
+            word = T.SYMPTOM_WORD[self.lang].get(flag, T.SYMPTOM_WORD[self.lang]["_"])
+            return self._emit("confirm_flag", symptom_word=word[:1].upper() + word[1:],
+                              symptom_en=T.SYMPTOM_WORD["en"].get(flag, flag).capitalize())
         if step == "greeting":
             slot = self.call.slot or "morning"
             return self._emit("greeting_outbound", honorific=p.honorific, slot_word=T.SLOT_WORD[self.lang][slot], slot_en=slot)
@@ -490,3 +534,21 @@ class CallEngine:
         tr.append({"speaker": speaker, "text": text, "text_en": text_en, "ts": clock.now().isoformat(), "provider": provider})
         self.call.transcript = tr
         flag_modified(self.call, "transcript")
+
+
+@sa_event.listens_for(Session, "before_flush")
+def _alert_if_dropped_while_confirming(session, *_):
+    """The call closed (hung up, line lost, tab closed) before the patient answered "is it happening now?"."""
+    for c in list(session.dirty):
+        if not (isinstance(c, Call) and c.status in ("completed", "missed")
+                and ((c.state or {}).get("cur") or {}).get("step") == "confirm_flag"):
+            continue
+        p = c.state["pending"]
+        c.state = {**c.state, "cur": {"step": "end", "med": None}}   # raise it once
+        c.outcome = "red_flag"
+        said = p["said_en"] or p["text"]
+        session.add(Symptom(patient_id=c.patient_id, call_id=c.id, name=p["flag"], kind="concern", quote=p["text"],
+                            quote_en=p["said_en"], created_at=clock.now()))
+        session.add(Alert(patient_id=c.patient_id, call_id=c.id, priority="red", type="red_flag", created_at=clock.now(),
+                          message=f"RED FLAG: {RED_FLAG_EN.get(p['flag'], p['flag'])}. Patient said: \"{said}\". "
+                                  "The call ended before confirming."))

@@ -24,8 +24,7 @@ const PREROLL_MS = 800;       // audio kept from before speech is confirmed (Sil
 
 /** Detector decisions, only when window.__anvayaDebug is set (tests / troubleshooting). */
 function vadLog(event: string, data: object) {
-  // TEMP-LOG: always on for localhost
-  if ((window as unknown as { __anvayaDebug?: boolean }).__anvayaDebug || location.hostname === "localhost") console.log(`[vad] ${event} ${JSON.stringify(data)}`);
+  if ((window as unknown as { __anvayaDebug?: boolean }).__anvayaDebug) console.log(`[vad] ${event} ${JSON.stringify(data)}`);
 }
 
 export class VoiceIO {

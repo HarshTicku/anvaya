@@ -32,6 +32,9 @@ EXPECT_HELP = {
     "same_reason": ("Patient is asked whether this medicine was missed for the same reason as the previous one. intent: yes | no | off_topic | unclear. "
                     "'haan', 'wahi baat', 'same' name no new reason: intent yes, reason null. "
                     "Only if they name a different cause, set reason: forgot | side_effect | ran_out | felt_fine | other | refused."),
+    "emergency": ("Patient was just asked whether an emergency symptom is happening RIGHT NOW. intent: yes | no | unclear. "
+                  "no ONLY if they clearly say it is not happening now (including 'it was before, fine now' or 'it is my knee, "
+                  "not my chest'). 'it has not stopped', 'a little', 'I don't know' or asking what you said are yes or unclear."),
     "since": "Patient says since when a symptom started. intent: reason. Put the duration in short English in extra (e.g. '2 days').",
     "wellbeing": "Patient describes sleep/appetite/energy. intent: wellbeing. wellbeing_ok: true if fine, false otherwise. Add symptoms if any.",
     "concern": "Patient describes a health concern. intent: concern (or no if they have nothing more to say). List symptoms in English snake_case.",

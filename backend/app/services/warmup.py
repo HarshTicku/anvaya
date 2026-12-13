@@ -31,7 +31,10 @@ def lines_for(p: Patient) -> list[str]:
         out.append(T.line(lang, key, **common)[0])
     for slot in ("morning", "evening"):
         words, _ = T.close_time_words(lang, slot, (p.call_times or {}).get(slot, "08:00"))
-        out.append(T.line(lang, "close_next", next_time=words, **common)[0])
+        for key in ("close_next", "close_next_plain"):
+            out.append(T.line(lang, key, next_time=words, **common)[0])
+    for word in T.SYMPTOM_WORD.get(lang, T.SYMPTOM_WORD["en"]).values():
+        out.append(T.line(lang, "confirm_flag", symptom_word=word[:1].upper() + word[1:])[0])
     return out
 
 

@@ -212,7 +212,7 @@ def classify_keywords(text: str, ctx: NLUContext) -> NLUResult:
             return NLUResult(intent="concern", confidence=0.9, **base)
         return NLUResult(intent="unclear", status="unclear", confidence=0.3, **base)
 
-    if ctx.expect in ("yes_no", "confirm", "same_reason"):
+    if ctx.expect in ("yes_no", "confirm", "same_reason", "emergency"):
         yn = yes_no(text, soft=True)
         if ctx.expect == "confirm" and value is not None and yn in (None, "no"):
             return NLUResult(intent="number", value=value, confidence=0.85, **base)  # "nahi, baarah"
