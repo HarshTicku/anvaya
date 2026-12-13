@@ -40,6 +40,9 @@ class PhoneSession:
     def __init__(self, ws: WebSocket):
         self.ws = ws
         self.listener: Listener | None = None
+        # Audio Twilio sent before the greeting started playing (the patient's "Hello?" on pickup) queues up
+        # while the greeting is prepared; heard late, it would barge in on the greeting's first syllable.
+        self.listen_from_ms = 0.0
         self.call_id: int | None = None
         self.call_sid: str | None = None
         self.stream_sid: str | None = None
@@ -223,6 +226,7 @@ class PhoneSession:
 
     # ---------- events from Twilio ----------
     async def on_start(self, msg: dict) -> None:
+        t0 = asyncio.get_running_loop().time()
         st = msg.get("start", {})
         self.stream_sid, self.call_sid = st.get("streamSid"), st.get("callSid")
         try:
@@ -245,10 +249,14 @@ class PhoneSession:
         self.lang = turn.language
         self.set_pause(turn)
         await self.speak(turn.audio_b64)
+        self.listen_from_ms = (asyncio.get_running_loop().time() - t0) * 1000
 
     async def on_media(self, msg: dict) -> None:
         if self.listener is None or self.closed:
             return
+        ts = msg["media"].get("timestamp")  # ms since the stream started
+        if ts is not None and float(ts) < self.listen_from_ms:
+            return  # said before the greeting began: not an answer, and not a barge-in
         pcm = ulaw_to_pcm16(base64.b64decode(msg["media"]["payload"]))
         for ev in self.listener.feed(pcm):
             await self.on_listen(ev)
