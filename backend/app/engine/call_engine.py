@@ -55,7 +55,11 @@ class CallEngine:
         self.state.update(cur=first, queue=[], reask=0, silence=0, answers={}, pending_number=None, symptom_id=None)
         return self._ask()
 
-    def handle(self, text: str | None, event: str = "speech", confidence: float = 1.0) -> TurnOut:
+    def handle(self, text: str | None, event: str = "speech", confidence: float = 1.0,
+               understood: NLUResult | None = None) -> TurnOut:
+        """`understood`: the answer already read by a model that heard the audio itself (Gemini Live). The caller
+        must have passed it through nlu.check (medicine ids, the fixed red-flag rule on every transcript it has);
+        it is used as is, not classified again."""
         text = (text or "").strip()
         if event == "silence":
             return self._silence()
@@ -64,7 +68,7 @@ class CallEngine:
             return self._ask()
         self.state["silence"] = 0
         cur = self.state["cur"]
-        r = nlu.classify(text, self._ctx(cur))
+        r = understood if understood is not None else nlu.classify(text, self._ctx(cur))
         self._log("patient", text, r.translation_en)
 
         flag = self._red_flag(text, r)
@@ -407,6 +411,10 @@ class CallEngine:
         cg = self.patient.caregivers[0] if self.patient.caregivers else None
         rel = cg.relation if cg and cg.relation in ("son", "daughter") else "other"
         return {"relation_word": T.RELATION_WORD[self.lang][rel], "relation_en": T.RELATION_WORD["en"][rel]}
+
+    def context(self) -> NLUContext:
+        """What the current question expects: given to a model that listens for us (Gemini Live)."""
+        return self._ctx(self.state.get("cur") or {"step": "greeting", "med": None})
 
     # ------------------------------------------------------------------ persistence
     def _ctx(self, cur: dict) -> NLUContext:

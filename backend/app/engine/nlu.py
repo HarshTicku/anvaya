@@ -95,10 +95,19 @@ def classify(text: str, ctx: NLUContext) -> NLUResult:
     the next one is asked; if none understands, the engine re-asks the patient.
     The only fixed rule kept is the emergency safety net (red flags), unioned into every result."""
     result = _understand(text, ctx) or NLUResult(intent="unclear", confidence=0.0)
+    return check(text, result, ctx)
+
+
+def check(text: str, result: NLUResult, ctx: NLUContext, also_heard: str = "") -> NLUResult:
+    """The same checks for every understanding, wherever it came from (the LLM chain here, or Gemini Live hearing
+    the audio itself): a medicine id must be one of hers, and the fixed red-flag rule is unioned in. `also_heard` is
+    a second transcript of the same words (Gemini's own) that the fixed rule also reads."""
     ids = {m.id for m in ctx.medicines}
     if result.medicine_id is not None and result.medicine_id not in ids:
         result.medicine_id = None
     result.symptoms = _verified_symptoms(text or "", result)
+    if also_heard.strip():
+        result.symptoms = list(dict.fromkeys([*result.symptoms, *kw.detect_red_flags(also_heard)]))
     return result
 
 
