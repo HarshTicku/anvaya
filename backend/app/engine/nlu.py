@@ -124,7 +124,7 @@ def _understand(text: str, ctx: NLUContext) -> NLUResult | None:
                 attempts.append((name, settings.openai_escalation_model))  # stronger OpenAI model before others
         started = time.monotonic()
 
-        def ask(name: str, model: str | None) -> NLUResult | None:
+        def ask(name: str, model: str | None, mod=None) -> NLUResult | None:
             try:
                 kw_ = {"model": model} if model else {}
                 # Gemini's API rejects deadlines under 10 s
@@ -132,7 +132,7 @@ def _understand(text: str, ctx: NLUContext) -> NLUResult | None:
                 if name == "ollama":  # local model: only what is left of the budget (it can take 8-10 s)
                     timeout = max(1.0, settings.nlu_budget_s - (time.monotonic() - started))
                 with timing.call(f"nlu:{model or name}"):
-                    data = llm.module(name).generate_json(prompt, NLUCore, timeout=timeout, **kw_)
+                    data = (mod or llm.module(name)).generate_json(prompt, NLUCore, timeout=timeout, **kw_)
                 if isinstance(data, dict) and data.get("confidence") is None:
                     data["confidence"] = 0.7
                 return NLUResult.model_validate(data)
@@ -149,7 +149,8 @@ def _understand(text: str, ctx: NLUContext) -> NLUResult | None:
             # (on Render the stronger one is often the faster). An unsure nano no longer costs a second round trip.
             rest = attempts[2:]
             pool = ThreadPoolExecutor(max_workers=2)
-            futs = [pool.submit(contextvars.copy_context().run, ask, *a) for a in attempts[:2]]
+            # the module is resolved here, not in the worker: an abandoned worker must not pick up a later swap
+            futs = [pool.submit(contextvars.copy_context().run, ask, *a, llm.module(a[0])) for a in attempts[:2]]
             pool.shutdown(wait=False)
             pending = set(futs)
             while pending:
