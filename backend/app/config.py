@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     openai_escalation_model: str = "gpt-5.4-mini"  # asked when nano is unsure (fast; Gemini is often overloaded)
     nlu_budget_s: float = 6.0                      # stop escalating after this; the patient is waiting
     nlu_timeout_s: float = 4.0                     # per model call; a slow spike moves on to the next model
-    openai_stt_model: str = "gpt-4o-transcribe"    # cheapest that got misheard Hindi right (with question context)
+    openai_stt_model: str = "gpt-4o-transcribe"    # cheapest that got misheard Hindi right; prompt is a script hint only, never the question
     openai_tts_model: str = "gpt-4o-mini-tts"
     openai_tts_voice: str = "marin"
     # Which providers to use, tried in order (comma-separated). Switch providers by editing .env only.
