@@ -12,14 +12,13 @@ import PetalVoice from "./PetalVoice";
 import {
   applyAssistant, askAssistant, getProviders, getVoiceSummary,
   type AskOut, type CareAction, type CareCard, type CareSummary, type Patient,
-type Language, } from "@/lib/api";
-import { dashboardLanguages, useLanguages } from "@/lib/languages";
+} from "@/lib/api";
 import { VoiceIO } from "@/lib/audio";
 import { browserSttAvailable, recognizeOnce } from "@/lib/browserSpeech";
 import { pretty } from "@/lib/body";
 import { wavMs } from "@/lib/wav";
 
-type Lang = string; // a language whose file has an assistant block
+type Lang = "en" | "hi";
 type Period = "today" | "week" | "month";
 type CardsState = "proposed" | "applying" | "done" | "undone" | "cancelled";
 export type AssistantRequest = { period?: Period; prompt?: string };
@@ -30,13 +29,17 @@ const KIND_ICON: Record<CareAction["kind"], string> = {
   remove_medicine: "pill", restore_medicine: "pill", set_call_time: "telephone_receiver", ring_now: "telephone_receiver",
   set_limit: "drop_of_blood",
 };
-type Words = NonNullable<Language["assistant"]>;
-const NO_WORDS: Words = { label: "", nothing: "", cancelled: "", undone: "", placeholder: "", suggestions: [] };
+const SAY = {
+  en: { nothing: "There's nothing waiting to confirm.", cancelled: "Okay, I won't change anything.", undone: "Undone." },
+  hi: { nothing: "Abhi koi badlav baaki nahi hai.", cancelled: "Theek hai, kuch nahi badla.", undone: "Pehle jaisa kar diya." },
+};
 
-function suggestions(p: Patient, words: Words): string[] {
+function suggestions(p: Patient, lang: Lang): string[] {
+  const first = p.name.split(" ")[0];
   const low = p.forecast.find((f) => f.low)?.brand || p.medicines[0]?.brand || "Metformin";
-  const fill: Record<string, string> = { first: p.name.split(" ")[0], honorific: p.honorific, low };
-  return words.suggestions.map((s) => s.replace(/\{(\w+)\}/g, (_, k) => fill[k] ?? ""));
+  return lang === "hi"
+    ? [`${p.honorific} ka hafta kaisa raha?`, "Aaj ka haal batao", `${low} ka stock 30 kar do`, "Shaam ka call 9 baje kar do", "Abhi call karo", "Atorvastatin 10 mg raat ko add karo"]
+    : [`How was ${first} this week?`, `How's ${first} today?`, `Set ${low} stock to 30`, "Move the evening call to 9 pm", `Call ${first} now`, "Add Atorvastatin 10 mg at night"];
 }
 
 /* ───────────────────────── pieces ───────────────────────── */
@@ -142,8 +145,6 @@ export default function Assistant({ request, patient, patients, onPatient, onClo
   onClose: () => void; onChanged: () => void;
 }) {
   const [lang, setLangState] = useState<Lang>("en");
-  const languages = dashboardLanguages(useLanguages());
-  const words = languages.find((l) => l.code === lang)?.assistant ?? NO_WORDS;
   const [orb, setOrb] = useState<OrbState>("idle");
   const [level, setLevel] = useState(0);
   const [heard, setHeard] = useState("");
@@ -168,7 +169,7 @@ export default function Assistant({ request, patient, patients, onPatient, onClo
 
   useEffect(() => {
     const saved = localStorage.getItem(LANG_KEY);
-    if (saved) setLangState(saved); // the server answers in English if it no longer has this one
+    if (saved === "hi" || saved === "en") setLangState(saved);
     getProviders().then((p) => { serverStt.current = p.stt.length > 0; }).catch(() => { serverStt.current = false; });
   }, []);
   const setLang = (l: Lang) => { setLangState(l); localStorage.setItem(LANG_KEY, l); };
@@ -232,10 +233,10 @@ export default function Assistant({ request, patient, patients, onPatient, onClo
   const handle = useCallback(async (out: AskOut, viaVoice: boolean, my: number, listenAgain: () => void) => {
     setHeard(out.heard);
     if (out.intent === "confirm" || out.intent === "cancel") {
-      if (pending.current.state !== "proposed" || !pending.current.cards.length) { await speak(words.nothing, null, my); return; }
+      if (pending.current.state !== "proposed" || !pending.current.cards.length) { await speak(SAY[lang].nothing, null, my); return; }
       if (out.intent === "confirm") { await confirm(my); return; }
       setCardsState("cancelled");
-      await speak(words.cancelled, null, my);
+      await speak(SAY[lang].cancelled, null, my);
       return;
     }
     if (out.intent === "change") {
@@ -339,7 +340,7 @@ export default function Assistant({ request, patient, patients, onPatient, onClo
       setCardsState("undone");
       setUndo([]);
       onChanged();
-      await speak(words.undone, null, my);
+      await speak(SAY[lang].undone, null, my);
     } catch { setOrb("idle"); setNote("Couldn't undo. Please change it in the editor."); }
   };
 
@@ -398,10 +399,10 @@ export default function Assistant({ request, patient, patients, onPatient, onClo
             </div>
           )}
           <div className="flex rounded-full bg-white/[0.06] p-1 text-[12px] font-bold ring-1 ring-white/10" role="group" aria-label="Language">
-            {languages.map(({ code: l, assistant }) => (
+            {([["en", "EN"], ["hi", "हिंदी"]] as const).map(([l, t]) => (
               <button key={l} onClick={() => setLang(l)} className={`relative rounded-full px-3 py-1 ${lang === l ? "text-ink" : "text-white/55 hover:text-white"}`}>
                 {lang === l && <motion.span layoutId="asst-lang" className="absolute inset-0 rounded-full bg-white" />}
-                <span className="relative">{assistant!.label}</span>
+                <span className="relative">{t}</span>
               </button>
             ))}
           </div>
@@ -420,7 +421,7 @@ export default function Assistant({ request, patient, patients, onPatient, onClo
             <div className="mt-1 max-w-[260px] text-[12.5px] leading-relaxed text-white/45">
               {orb === "listening" ? "Speak naturally. I stop when you pause."
                 : cards.length && cardsState === "proposed" ? "Say “haan” to go ahead, or “nahi” to cancel."
-                : `Try: “${suggestions(patient, words)[0]}”`}
+                : `Try: “${suggestions(patient, lang)[0]}”`}
             </div>
             <AnimatePresence mode="wait">
               {heard && (
@@ -442,8 +443,8 @@ export default function Assistant({ request, patient, patients, onPatient, onClo
                 <div className="mt-5 grid gap-2.5 sm:grid-cols-3">
                   {[
                     { icon: "speaking_head", t: "Hear the day", d: "A spoken summary of doses, symptoms and alerts.", go: () => hear("today") },
-                    { icon: "pill", t: "Change medicines", d: "Stock, dose, times — add or stop one.", go: () => ask(suggestions(patient, words)[2]) },
-                    { icon: "telephone_receiver", t: "Calls", d: "Move a call time, or ring them right now.", go: () => ask(suggestions(patient, words)[3]) },
+                    { icon: "pill", t: "Change medicines", d: "Stock, dose, times — add or stop one.", go: () => ask(suggestions(patient, lang)[2]) },
+                    { icon: "telephone_receiver", t: "Calls", d: "Move a call time, or ring them right now.", go: () => ask(suggestions(patient, lang)[3]) },
                   ].map((x, i) => (
                     <motion.button key={x.t} onClick={x.go} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.08 }}
                       className="group rounded-[22px] bg-white/[0.05] p-4 text-left ring-1 ring-white/10 transition hover:-translate-y-0.5 hover:bg-white/[0.09]">
@@ -488,7 +489,7 @@ export default function Assistant({ request, patient, patients, onPatient, onClo
         {/* Footer: suggestions + type instead */}
         <footer className="relative border-t border-white/10 px-6 pb-5 pt-3.5">
           <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-3 scroll-thin">
-            {suggestions(patient, words).map((s) => (
+            {suggestions(patient, lang).map((s) => (
               <button key={s} onClick={() => ask(s)} className="shrink-0 rounded-full bg-white/[0.06] px-3.5 py-1.5 text-[12.5px] font-medium text-white/70 ring-1 ring-white/10 transition hover:bg-brand hover:text-ink">
                 {s}
               </button>
@@ -498,7 +499,7 @@ export default function Assistant({ request, patient, patients, onPatient, onClo
             <button type="button" onClick={toggleTalk} aria-label="Talk" className={`grid h-12 w-12 shrink-0 place-items-center rounded-full transition ${orb === "listening" ? "bg-brand text-ink" : "bg-white/10 text-white hover:bg-white/15"}`}>
               <Icon name="mic" size={18} />
             </button>
-            <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={words.placeholder}
+            <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={lang === "hi" ? "Ya likhiye: Amlodipine ka stock 30 kar do" : "Or type: set Amlodipine stock to 30"}
               className="h-12 min-w-0 flex-1 rounded-full bg-white/[0.06] px-5 text-[14px] text-white ring-1 ring-white/10 placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-brand/50" />
             <button type="submit" disabled={!typed.trim()} aria-label="Send" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand text-ink transition enabled:hover:scale-105 disabled:opacity-40">
               <Icon name="arrow-right" size={18} />

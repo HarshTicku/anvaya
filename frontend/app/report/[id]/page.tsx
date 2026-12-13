@@ -10,8 +10,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { REASON_LABEL } from "@/components/StatusBadge";
 import { Logo } from "@/components/Sidebar";
 import PetalVoice from "@/components/voice/PetalVoice";
-import { getReport, getVoiceSummary, type Report } from "@/lib/api";
-import { dashboardLanguages, langName, useLanguages } from "@/lib/languages";
+import { getReport, getVoiceSummary, LANG_NAME, type Report } from "@/lib/api";
 import { VoiceIO } from "@/lib/audio";
 import { wavMs } from "@/lib/wav";
 
@@ -48,7 +47,7 @@ function Ring({ pct }: { pct: number }) {
 
 /** Reads the month aloud. Playback only, so it never asks for the microphone. */
 function useListen(pid: number) {
-  const [lang, setLang] = useState("en");
+  const [lang, setLang] = useState<"en" | "hi">("en");
   const [state, setState] = useState<"idle" | "loading" | "speaking">("idle");
   const [text, setText] = useState("");
   const [spoken, setSpoken] = useState(0);
@@ -87,11 +86,10 @@ function useListen(pid: number) {
       if (run.current === my) setState("idle");
     }
   };
-  return { lang, setLang: (l: string) => { setLang(l); if (state !== "idle") play(l); }, state, text, spoken, play, stop };
+  return { lang, setLang: (l: "en" | "hi") => { setLang(l); if (state !== "idle") play(l); }, state, text, spoken, play, stop };
 }
 
 export default function ReportPage({ params }: { params: { id: string } }) {
-  const languages = useLanguages();
   const pid = Number(params.id);
   const [r, setR] = useState<Report | null>(null);
   const [failed, setFailed] = useState(false);
@@ -128,10 +126,10 @@ export default function ReportPage({ params }: { params: { id: string } }) {
         </Link>
         <ThemeToggle className="ml-auto" />
         <div className="flex rounded-full bg-zinc-100 p-1 text-[12px] font-bold" role="group" aria-label="Language">
-          {dashboardLanguages(languages).map(({ code: l, assistant }) => (
+          {([["en", "EN"], ["hi", "हिंदी"]] as const).map(([l, t]) => (
             <button key={l} onClick={() => listen.setLang(l)} className={`relative rounded-full px-3 py-1 ${listen.lang === l ? "text-white" : "text-zinc-500 hover:text-ink"}`}>
               {listen.lang === l && <motion.span layoutId="rep-lang" className="absolute inset-0 rounded-full bg-ink" />}
-              <span className="relative">{assistant!.label}</span>
+              <span className="relative">{t}</span>
             </button>
           ))}
         </div>
@@ -159,7 +157,7 @@ export default function ReportPage({ params }: { params: { id: string } }) {
                 Anvaya · Pre-visit report
               </div>
               <h1 className="mt-3 text-[26px] font-extrabold sm:text-[30px] leading-none tracking-tight">{r.patient.name}<span className="text-white/40">, {r.patient.age}</span></h1>
-              <div className="mt-1.5 text-[12.5px] text-white/60">{r.patient.city} · speaks {langName(languages, r.patient.language)} · cared for by {r.patient.caregivers.join(", ")}</div>
+              <div className="mt-1.5 text-[12.5px] text-white/60">{r.patient.city} · speaks {LANG_NAME[r.patient.language]} · cared for by {r.patient.caregivers.join(", ")}</div>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {r.patient.conditions.map((c) => <span key={c} className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11.5px] font-semibold">{c}</span>)}
               </div>

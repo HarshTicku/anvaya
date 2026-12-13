@@ -2,10 +2,10 @@
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { addMedicine, deleteMedicine, patchMedicine, patchPatient, type Medicine, type Patient } from "@/lib/api";
-import { langName, useLanguages } from "@/lib/languages";
 import Icon from "@/components/Icon";
 
 const EMPTY: Partial<Medicine> = { brand: "", generic: "", purpose: "", dose: "", look_en: "", times: ["morning"], stock: 30, aliases: [] };
+const LANG: Record<string, string> = { hi: "Hindi", ta: "Tamil", mr: "Marathi", en: "English" };
 const noSpin = "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
 
 const Sun = () => (
@@ -45,10 +45,8 @@ function Inline({ label, children, className = "" }: { label: string; children: 
 const bare = "min-w-0 flex-1 bg-transparent py-1.5 text-[13px] text-ink placeholder:text-zinc-300 focus:outline-none";
 
 export default function MedicineEditor({ patient, onClose }: { patient: Patient; onClose: (changed: boolean) => void }) {
-  const code = patient.language;
-  const languages = useLanguages();
-  const lang = langName(languages, code);
-  const pill = languages.find((l) => l.code === code)?.showcase.pill;
+  const lookKey = `look_${patient.language}` as keyof Medicine;
+  const lang = LANG[patient.language] ?? patient.language;
   const [meds, setMeds] = useState<Partial<Medicine>[]>(patient.medicines.map((m) => ({ ...m })));
   const [times, setTimes] = useState(patient.call_times);
   const [limits, setLimits] = useState(patient.limits);
@@ -67,7 +65,6 @@ export default function MedicineEditor({ patient, onClose }: { patient: Patient;
   }, [onClose]);
 
   const upd = (i: number, k: keyof Medicine, v: unknown) => setMeds((ms) => ms.map((m, j) => (j === i ? { ...m, [k]: v } : m)));
-  const setLook = (i: number, v: string) => setMeds((ms) => ms.map((m, j) => (j === i ? { ...m, looks: { ...m.looks, [code]: v } } : m)));
 
   const addConditions = (text: string) => {
     const add = text.split(",").map((c) => c.trim()).filter((c) => c && !conditions.includes(c));
@@ -86,9 +83,7 @@ export default function MedicineEditor({ patient, onClose }: { patient: Patient;
       await patchPatient(patient.id, { call_times: times, limits, notes, phone: phone.trim(), call_channel: channel, conditions: allConditions });
       for (const id of removed) await deleteMedicine(id);
       for (const m of meds) {
-        // descriptions travel in `looks`; the look_* copies from the server must not overwrite the edit
-        const { look_hi, look_ta, look_mr, look_en, ...rest } = m;
-        const body = { ...rest, looks: { ...m.looks, en: look_en ?? "" }, aliases: typeof m.aliases === "string" ? (m.aliases as string).split(",").map((s) => s.trim()).filter(Boolean) : m.aliases };
+        const body = { ...m, aliases: typeof m.aliases === "string" ? (m.aliases as string).split(",").map((s) => s.trim()).filter(Boolean) : m.aliases };
         if (m.id) await patchMedicine(m.id, body); else if (m.brand) await addMedicine(patient.id, body);
       }
       onClose(true);
@@ -215,8 +210,8 @@ export default function MedicineEditor({ patient, onClose }: { patient: Patient;
                       </div>
                       {/* Row 2: how it looks, when, how many */}
                       <div className="mt-2 flex flex-wrap items-center gap-2 sm:flex-nowrap">
-                        <Inline label={lang} className="min-w-[150px] flex-1 basis-0"><input className={bare} value={(code === "en" ? m.look_en : m.looks?.[code]) || ""} onChange={(e) => (code === "en" ? upd(i, "look_en", e.target.value) : setLook(i, e.target.value))} placeholder={pill} /></Inline>
-                        {code !== "en" && (
+                        <Inline label={lang} className="min-w-[150px] flex-1 basis-0"><input className={bare} value={(m[lookKey] as string) || ""} onChange={(e) => upd(i, lookKey, e.target.value)} placeholder="safed gol goli" /></Inline>
+                        {lookKey !== "look_en" && (
                           <Inline label="English" className="min-w-[150px] flex-1 basis-0"><input className={bare} value={m.look_en || ""} onChange={(e) => upd(i, "look_en", e.target.value)} placeholder="white round tablet" /></Inline>
                         )}
                         <div className="flex shrink-0 gap-1" role="group" aria-label="Times">

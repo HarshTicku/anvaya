@@ -7,7 +7,7 @@ export type Turn = {
 };
 export type Medicine = {
   id: number; brand: string; generic: string; purpose: string; dose: string; look_hi: string; look_ta: string;
-  look_mr: string; look_en: string; looks?: Record<string, string>; times: string[]; stock: number; aliases: string[]; active: boolean;
+  look_mr: string; look_en: string; times: string[]; stock: number; aliases: string[]; active: boolean;
 };
 export type Forecast = { medicine_id: number; brand: string; stock: number; days_left: number; runs_out_on: string | null; low: boolean };
 export type TodayItem = { medicine_id: number; brand: string; slot: string; status: string; reason: string | null };
@@ -101,13 +101,8 @@ export type Insight = {
 };
 export const getInsights = (id: number) => j<Insight[]>(`/patients/${id}/insights`);
 
-export type Language = {
-  code: string; name: string; native: string; bcp47: string; voice_fallback: string | null;
-  showcase: { greeting?: string; pill?: string; phrases?: { text: string; en: string; label?: string }[] };
-  /** Text for the family dashboard; null where the dashboard isn't offered in this language. */
-  assistant: { label: string; nothing: string; cancelled: string; undone: string; placeholder: string; suggestions: string[] } | null;
-};
-export const getLanguages = () => j<Language[]>("/languages");
+export const LANG_NAME: Record<string, string> = { hi: "Hindi", ta: "Tamil", mr: "Marathi", en: "English" };
+export const BCP47: Record<string, string> = { hi: "hi-IN", ta: "ta-IN", mr: "mr-IN", en: "en-IN" };
 
 export type Ack = { text: string; audio_b64: string | null; provider: string | null };
 export const getAcks = (lang: string) => j<{ items: Ack[] }>(`/ack/${lang}`).then((r) => r.items).catch(() => [] as Ack[]);

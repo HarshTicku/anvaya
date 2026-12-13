@@ -5,15 +5,15 @@ import logging
 
 import httpx
 
-from app import locales
 from app.config import settings
 from app.providers import ProviderError
 
 log = logging.getLogger("anvaya.sarvam")
 BASE = "https://api.sarvam.ai"
-BCP47 = locales.table("bcp47")
-# Romanized ("translit") or native-script ("transcribe") speech-to-text output
-STT_MODE = locales.table("stt_mode")
+BCP47 = {"hi": "hi-IN", "ta": "ta-IN", "mr": "mr-IN", "en": "en-IN"}
+# Romanized output for Hindi/Marathi (matches the keyword engine and Hinglish answers);
+# Tamil stays in Tamil script.
+STT_MODE = {"hi": "translit", "mr": "translit", "ta": "transcribe", "en": "transcribe"}
 
 
 def available() -> bool:
@@ -21,9 +21,7 @@ def available() -> bool:
 
 
 def _speaker(language: str) -> str:
-    """A voice set for the language in the environment, else in its locale file, else the default voice."""
-    return (getattr(settings, f"sarvam_tts_voice_{language}", None) or locales.ALL.get(language, {}).get("voice")
-            or settings.sarvam_tts_voice)
+    return settings.sarvam_tts_voice_ta if language == "ta" else settings.sarvam_tts_voice
 
 
 def voice_id(language: str) -> str:

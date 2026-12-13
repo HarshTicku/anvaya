@@ -4,10 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  abandonCall, acceptCall, declineCall, endCall, getAcks, getIncoming, getPatient, getProviders, sendTurn, startCall,
+  abandonCall, acceptCall, declineCall, endCall, getAcks, getIncoming, getPatient, getProviders, LANG_NAME, sendTurn, startCall,
   type Ack, type Patient, type Turn,
 } from "@/lib/api";
-import { langName, useLanguages } from "@/lib/languages";
 import { VoiceIO } from "@/lib/audio";
 import { browserSttAvailable, recognizeOnce } from "@/lib/browserSpeech";
 import Icon from "@/components/Icon";
@@ -205,7 +204,6 @@ export default function CallPage({ params }: { params: { id: string } }) {
   };
 
   const lang = patient?.language || "hi";
-  const languages = useLanguages();
 
   const orb: OrbState = mode === "listening" ? "listening" : mode === "speaking" ? "speaking" : "thinking";
   const first = patient?.name.split(" ")[0];
@@ -225,7 +223,7 @@ export default function CallPage({ params }: { params: { id: string } }) {
           <span className="flex items-center gap-2 rounded-full bg-white/[0.06] py-1 pl-1 pr-4 ring-1 ring-white/10">
             <Image src="/3d/old_woman.png" alt="" width={26} height={26} />
             <span className="truncate font-semibold">{first}&apos;s phone</span>
-            <span className="hidden text-white/40 sm:inline">· {patient.city} · {langName(languages, lang)}</span>
+            <span className="hidden text-white/40 sm:inline">· {patient.city} · {LANG_NAME[lang]}</span>
           </span>
         ) : <span />}
         <span className="justify-self-end text-[12px] text-white/35">{phase === "in_call" ? <span className="flex items-center gap-1.5"><span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />On call</span> : ""}</span>

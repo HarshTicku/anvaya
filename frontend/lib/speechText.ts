@@ -18,7 +18,6 @@ export function speechChunks(text: string): string[] {
     )
     .filter(Boolean);
 }
-import { languageInfo } from "./languages";
 
 type VoiceLike = { name: string; lang: string; localService: boolean };
 
@@ -29,8 +28,7 @@ export function pickVoice<V extends VoiceLike>(voices: V[], tag: string, lang: s
   const norm = (l: string) => l.replace("_", "-").toLowerCase();
   const exact = voices.filter((x) => norm(x.lang) === tag.toLowerCase());
   let pool = exact.length ? exact : voices.filter((x) => norm(x.lang).startsWith(lang));
-  const standIn = languageInfo(lang)?.voice_fallback; // e.g. no Marathi voice: Hindi reads it far better than English
-  if (!pool.length && standIn) pool = voices.filter((x) => norm(x.lang).startsWith(standIn));
+  if (!pool.length && lang === "mr") pool = voices.filter((x) => norm(x.lang).startsWith("hi")); // no Marathi voice: Hindi reads it far better than English
   const score = (x: V) =>
     (/premium|enhanced|neural|natural/i.test(x.name) ? 4 : 0) + (/google|microsoft/i.test(x.name) ? 2 : 0) + (x.localService ? 0 : 1);
   return [...pool].sort((a, b) => score(b) - score(a))[0];

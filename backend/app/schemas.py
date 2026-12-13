@@ -3,8 +3,6 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from app import locales
-
 # ---------- NLU ----------
 Intent = Literal["yes", "no", "later", "taken", "not_taken", "partial", "pending", "reason", "wellbeing",
                  "number", "correction", "concern", "off_topic", "dont_know", "unclear"]
@@ -60,7 +58,6 @@ class MedicineIn(BaseModel):
     look_ta: str = ""
     look_mr: str = ""
     look_en: str = ""
-    looks: dict[str, str] = Field(default_factory=dict)  # any language, e.g. {"bn": "..."}
     dose: str = ""
     times: list[Literal["morning", "evening"]] = ["morning"]
     stock: int = 0
@@ -75,7 +72,6 @@ class MedicinePatch(BaseModel):
     look_ta: str | None = None
     look_mr: str | None = None
     look_en: str | None = None
-    looks: dict[str, str] | None = None
     dose: str | None = None
     times: list[Literal["morning", "evening"]] | None = None
     stock: int | None = None
@@ -88,16 +84,9 @@ class PatientPatch(BaseModel):
     notes: str | None = None
     call_times: dict[str, str] | None = None
     limits: dict[str, float] | None = None
-    language: str | None = None
+    language: Literal["hi", "ta", "mr", "en"] | None = None
     phone: str | None = None
     call_channel: Literal["browser", "phone"] | None = None
-
-    @field_validator("language")
-    @classmethod
-    def known_language(cls, v):
-        if v is not None and v not in locales.ALL:
-            raise ValueError(f"unknown language; have {', '.join(locales.ALL)}")
-        return v
 
     @field_validator("call_times")
     @classmethod

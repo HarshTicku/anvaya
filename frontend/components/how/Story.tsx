@@ -20,7 +20,7 @@ const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a));
 type SceneId = "ring" | "talk" | "listen" | "safety" | "understand" | "reply" | "share" | "ask" | "end";
 const SCENES: { id: SceneId; dur: number; chapter: string; icon: string; title: string; sub: string }[] = [
   { id: "ring", dur: 4800, chapter: "Call", icon: "telephone_receiver", title: "8:00 AM. Kamla ji's phone rings.", sub: "Anvaya calls at the time her family chose. Any phone works. No app." },
-  { id: "talk", dur: 5000, chapter: "Talk", icon: "speaking_head", title: "She just talks.", sub: "In her own language, however she likes to speak." },
+  { id: "talk", dur: 5000, chapter: "Talk", icon: "speaking_head", title: "She just talks.", sub: "In Hindi, Tamil, Marathi or English, however she likes to speak." },
   { id: "listen", dur: 5000, chapter: "Listen", icon: "ear", title: "Anvaya listens, and writes it down.", sub: "It waits until she has finished, then turns her voice into text." },
   { id: "safety", dur: 5200, chapter: "Safety", icon: "shield", title: "Safety comes first.", sub: "Fixed rules listen for danger signs. They work even if AI is down." },
   { id: "understand", dur: 5200, chapter: "Understand", icon: "brain", title: "Then it understands the answer.", sub: "AI turns her words into a simple note. It never talks to her on its own." },

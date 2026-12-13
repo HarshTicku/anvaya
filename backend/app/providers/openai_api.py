@@ -4,13 +4,12 @@ import logging
 
 import httpx
 
-from app import locales
 from app.config import settings
 from app.providers import ProviderError
 
 log = logging.getLogger("anvaya.openai")
 BASE = "https://api.openai.com/v1"
-LANG_NAMES = locales.table("name")
+LANG_NAMES = {"hi": "Hindi", "mr": "Marathi", "ta": "Tamil", "en": "English"}
 
 
 def available() -> bool:
@@ -30,8 +29,8 @@ def _check(r: httpx.Response, what: str) -> httpx.Response:
 def stt_prompt(language: str) -> str:
     """Script instruction ONLY. Never put Anvaya's question, example answers or medicine names here:
     on silence/noise gpt-4o-transcribe echoes prompt content (it returned "Haan, le li." for pure silence)."""
-    hint = locales.ALL.get(language, {}).get("stt_hint") or "Roman letters"
-    return f"Write the speech in {hint}."
+    script = "Tamil script" if language == "ta" else "plain English" if language == "en" else "Roman letters, not Devanagari"
+    return f"Write the speech in {script}."
 
 
 def transcribe(wav: bytes, language: str, hints: list[str] | None = None, question: str | None = None, **_) -> str:

@@ -8,16 +8,16 @@ import re
 
 from rapidfuzz import fuzz
 
-from app import locales
 from app.schemas import MedInfo, NLUContext, NLUResult
 
 from app.engine.keywords import (  # noqa: F401  (re-exported for tests)
-    HUNDRED, NUM_WORDS, RED_FLAGS, THOUSAND, _find, _has, clauses, detect_red_flags, detect_slot, norm,
+    EN_SKIP, HUNDRED, NUM_WORDS, RED_FLAGS, THOUSAND, _find, _has, clauses, detect_red_flags, detect_slot, norm,
     parse_number, reading_out_of_limits,
 )
 
 # Self-correction markers: what comes after the last one is what the patient means.
-CORRECTION_SPLIT = re.compile(r"\s(?:" + "|".join(locales.words("self_correction")) + r")\s", re.I)
+CORRECTION_SPLIT = re.compile(r"\s(?:arre|arey|matlab|i mean|no wait|wait|sorry|actually|nahi nahi|nahin nahin|"
+                              r"illa illa|இல்ல இல்ல|இல்லை இல்லை|par phir|lekin phir|but then)\s", re.I)
 
 
 def _clauses(text: str) -> list[str]:
@@ -28,42 +28,76 @@ def _clauses(text: str) -> list[str]:
     return parts or [""]
 
 
-_TAG = re.compile(r"(?<![\w])(" + "|".join(locales.words("tag_after")) + r") (?:" + "|".join(locales.words("tag")) + r")(?![\w])")
-YES_AT_START = locales.words("yes_at_start")
-
-
 def _untag(c: str) -> str:
     """Drop the question tag "na" ("li hai na" = "I took it, didn't I"; "haan na" = "yes, of course"): not a "no"."""
-    return _TAG.sub(r"\1", c)
+    return re.sub(r"(?<![\w])(hai|hain|tha|thi|li|liya|hoon|hu|leti|leta|haan|han|haanji|hanji) na(?![\w])", r"\1", c)
 
 
 def _yes_at(c: str, words) -> int:
     """Marathi "ho" (yes) counts only where a yes can stand, at the start: "ho ghetli", not "khatam ho gayi"."""
     i = _find(c, words)
-    return max(i, 0) if c.split()[:1] and c.split()[0] in YES_AT_START else i
+    return max(i, 0) if c.split()[:1] in (["ho"], ["hoy"]) else i
 
 
 # --------------------------------------------------------------------------- vocab
-YES = locales.words("yes")
+YES = ["haan", "han", "haa", "ha", "haanji", "hanji", "ji haan", "ji", "bilkul", "theek hai", "thik hai", "bolo", "boliye",
+       "chalo", "yes", "yeah", "yep", "ok", "okay", "sure", "correct", "sahi", "sahi hai", "barobar",
+       "ஆமா", "ஆமாம்", "சரி", "சொல்லுங்க", "aama", "aamam", "seri", "sari", "சரியா", "correct"]
 # Agreement that's a clear "yes" to a question, but too vague to record a dose taken ("hmm" may mean "thinking").
-SOFT_YES = locales.words("soft_yes")
-NO = locales.words("no")
-LATER = locales.words("later")
-TAKEN = locales.words("taken")
-PENDING = locales.words("pending")
-UNSURE = locales.words("unsure")
+SOFT_YES = ["hmm", "hm", "hmmm", "achha", "acha", "accha", "achchha", "acchha"]
+NO = ["nahi", "nahin", "nai", "nhi", "nahee", "na", "nako", "no", "nope", "not", "never", "illai", "illa", "இல்லை", "இல்ல", "வேண்டாம்",
+      "சாப்பிடல", "galat", "chukiche"]
+LATER = ["baad mein", "baad me", "bad me", "abhi nahi", "thodi der", "thodi der baad", "nantar", "later",
+         "not now", "busy", "அப்புறம்", "பிறகு", "aprom", "appuram", "apram"]
+TAKEN = ["le li", "le liya", "leli", "lili", "lily", "li", "liya", "li thi", "kha li", "kha liya", "khayi", "khaa li", "ghetli", "ghetla",
+         "ghetle", "took", "taken", "take it", "took it", "had it", "done", "sapten", "saptten", "saapten",
+         "சாப்பிட்டேன்", "போட்டுட்டேன்", "எடுத்துட்டேன்", "போட்டேன்", "சாப்டேன்"]
+PENDING = ["abhi leta", "abhi leti", "abhi lunga", "abhi lungi", "le leta", "le leti", "le lunga", "le lungi",
+           "abhi le", "abhi khata", "abhi khati", "will take", "ill take", "taking now", "take now", "going to take",
+           "take it now", "lungi", "lunga", "loongi", "loonga", "lene ja", "atta ghete", "ghenar", "gheto", "ghete",
+           "இப்போ சாப்பிடுறேன்", "சாப்பிடுறேன்", "இப்ப போடுறேன்", "ippo saapdaren"]
+UNSURE = ["pata nahi", "pata nahin", "yaad nahi", "yaad nahin", "maloom nahi", "malum nahi", "don't know", "dont know",
+          "not sure", "theriyala", "தெரியல", "தெரியாது", "mahit nahi", "athavat nahi"]
 # Hedges: "le li hogi, bahu deti hai", "I think so". Recording these as "taken" would be a guess.
-HEDGE = locales.words("hedge")
+HEDGE = ["hogi", "hoga", "shayad", "i think", "think so", "must have", "probably", "maybe", "lagta hai li", "asel",
+         "நினைக்கிறேன்", "கொடுத்திருப்பா", "சாப்பிட்டிருப்பேன்", "irukkum", "irupen", "ninaikiren"]
 # Said at the dose question, these mean the dose was missed even without a "no"
-MISSED = locales.words("missed")
-PARTIAL = locales.words("partial")
-CORRECTION = locales.words("correction")
-REASONS = locales.groups("reasons", ("side_effect", "forgot", "ran_out", "felt_fine"))
-SYMPTOMS = locales.groups("symptoms", ("dizziness", "nausea", "stomach_pain", "headache", "weakness", "knee_pain",
-                                       "poor_sleep", "low_appetite", "swelling", "palpitations"))
-WELL_OK = locales.words("well_ok")
-WELL_BAD = locales.words("well_bad")
+MISSED = ["bhool gayi", "bhool gaya", "bhul gayi", "bhul gaya", "bhool gai", "bhul gai", "forgot", "visarle", "visarlo",
+          "visarli", "marandhu", "மறந்து", "reh gayi", "reh gaya", "chhoot gayi", "chhut gayi", "skipped", "skip kar",
+          "missed", "khatam", "finished", "ran out", "sampal", "sampli", "தீர்ந்து", "theernthu"]
+PARTIAL = ["ek hi", "aadhi", "adhi", "aadha", "half", "only one", "one only", "ardhi", "ekach", "பாதி", "ஒன்னு தான்", "ஒன்று மட்டும்"]
+CORRECTION = ["nahi nahi", "nahin nahin", "galat", "maine galat", "actually", "sorry", "wait", "ruko", "matlab",
+              "இல்லை இல்லை", "illa illa", "thamba", "nahi nahi nahi"]
 
+REASONS = {
+    "side_effect": ["chakkar", "ulti", "matli", "pet dard", "pet mein dard", "sir dard", "sar dard", "kamzori",
+                    "ghabrahat", "side effect", "takleef hoti", "takleef", "jalan", "khujli", "dizzy", "dizziness",
+                    "nausea", "vomit", "headache", "weak", "தலை சுத்து", "தலைசுற்றல்", "தலை சுற்று", "வாந்தி",
+                    "குமட்டல்", "வயிறு வலி", "வயிற்று வலி", "தலைவலி", "சோர்வு", "malmal", "tras", "bhaari", "bhari",
+                    "upset", "makes me"],
+    "forgot": ["bhool", "bhul", "yaad nahi", "yaad hi nahi", "dhyan nahi", "dhyan se utar", "dhyaan se utar", "visar", "forgot", "forget", "மறந்து", "மறந்துட்டேன்", "marandhu"],
+    "ran_out": ["khatam", "nahi thi", "nahi bachi", "nahi hai ghar", "sampli", "sample", "sampalya", "samplya", "ran out", "finished", "over ho",
+                "தீர்ந்து", "தீர்ந்துடுச்சு", "இல்லாம போச்சு", "theernthu"],
+    "felt_fine": ["theek lag", "thik lag", "theek tha", "theek thi", "zaroorat nahi", "jarurat nahi", "achha lag",
+                  "bara vatla", "felt fine", "feel fine", "felt okay", "felt good", "feeling fine", "feeling good",
+                  "feeling better", "normal thi", "normal tha", "normal hai", "normal aa", "theek ho gayi", "நல்லா இருந்தது", "தேவையில்லை", "nalla irundhuchu"],
+}
+SYMPTOMS = {
+    "dizziness": ["chakkar", "dizzy", "dizziness", "sir ghoom", "sir ghoomta", "sar ghoom", "ghoomta", "தலை சுத்து", "தலைசுற்றல்", "தலை சுற்று"],
+    "nausea": ["ulti", "matli", "nausea", "vomit", "வாந்தி", "குமட்டல்"],
+    "stomach_pain": ["pet dard", "pet mein dard", "pet kharab", "acidity", "gas", "jalan", "stomach", "வயிறு வலி", "வயிற்று வலி", "pot dukh"],
+    "headache": ["sir dard", "sar dard", "headache", "தலைவலி", "doke dukh"],
+    "weakness": ["kamzori", "weak", "weakness", "thakaan", "thakan", "tired", "thaka", "சோர்வு", "ashakt"],
+    "knee_pain": ["ghutne", "ghutna", "knee", "முட்டி", "gudghe"],
+    "poor_sleep": ["neend nahi", "neend kam", "so nahi", "jhop nahi", "தூக்கம் இல்லை", "தூக்கம் வரல", "couldn't sleep"],
+    "low_appetite": ["bhookh nahi", "bhook nahi", "bhookh kam", "bhuk nahi", "பசி இல்லை", "பசிக்கல", "no appetite"],
+    "swelling": ["sujan", "soojan", "swelling", "வீக்கம்"],
+    "palpitations": ["ghabrahat", "dhadkan", "palpitation", "படபடப்பு"],
+}
+WELL_OK = ["theek", "thik", "achha", "acchi", "achhi", "badhiya", "badiya", "bdiya", "badhia", "badia", "badhiyaa", "sahi", "fine", "good", "ok", "okay", "well",
+           "changli", "chaangli", "bari", "nalla", "நல்லா", "பரவாயில்லை", "சரி", "நன்றாக"]
+WELL_BAD = ["nahi", "nahin", "kam", "kharab", "bura", "buri", "problem", "takleef", "bad", "poor", "not", "illai",
+            "இல்லை", "கம்மி", "சரியில்ல", "வரல", "bekar", "pareshan"]
 
 def detect_symptoms(text: str) -> list[str]:
     t = norm(text)
@@ -87,7 +121,7 @@ def fuzzy_medicine(text: str, meds: list[MedInfo]) -> tuple[int | None, float]:
     return best_id, best / 100
 
 
-DOSE_NO = [w for w in NO if w not in CORRECTION]  # "maine galat bola" is about the sentence, not the dose
+DOSE_NO = [w for w in NO if w != "galat"]  # "maine galat bola" is about the sentence, not the dose
 
 
 def dose_status(text: str) -> str | None:
@@ -131,7 +165,9 @@ def yes_no(text: str, soft: bool = False) -> str | None:
     return None
 
 
-ALL_FINE = locales.words("all_fine")
+ALL_FINE = ["bas", "kuch nahi", "nothing", "thats all", "athuthaan", "அவ்வளவுதான்", "vere onnum illa", "வேற ஒன்னும் இல்ல",
+            "sab theek", "sab thik", "sab badhiya", "all good", "everything is fine", "everything fine", "kahi nahi",
+            "எல்லாம் நல்லா", "ellam nalla", "ஒண்ணும் இல்ல", "ஒன்னும் இல்ல", "onnum illa"]
 
 
 def _about_current(text: str, ctx: NLUContext) -> str | None:

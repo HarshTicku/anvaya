@@ -13,7 +13,7 @@ from sqlalchemy import event as sa_event
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from app import clock, locales
+from app import clock
 from app.config import settings
 from app.engine import keywords as kw
 from app.engine import nlu
@@ -430,7 +430,8 @@ class CallEngine:
 
     def _say(self, key: str, **kw_):
         if key in self.TELLS_FAMILY:
-            if any(marker in p[0] for p in self._prefix for marker in locales.table("family_marker").values()):
+            if any("bata dungi" in p[0] or "sangte" in p[0] or "சொல்லிடுறேன்" in p[0] or "let your" in p[0]
+                   for p in self._prefix):
                 return  # already told them we'll inform the family in this reply
         self._prefix.append(T.line(self.lang, key, **self._common(), **kw_))
 

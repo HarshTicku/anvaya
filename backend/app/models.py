@@ -1,7 +1,7 @@
 from datetime import date, datetime
 
 from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
-from sqlalchemy.orm import Mapped, attribute_keyed_dict, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 
@@ -57,36 +57,8 @@ class Medicine(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     patient: Mapped[Patient] = relationship(back_populates="medicines")
 
-    extra_looks: Mapped[dict[str, "MedicineLook"]] = relationship(
-        collection_class=attribute_keyed_dict("lang"), cascade="all, delete-orphan", lazy="selectin")
-
     def look(self, lang: str) -> str:
-        """How the medicine looks, said in `lang`; English if nobody has written it in that language."""
-        row = self.extra_looks.get(lang)
-        return getattr(self, f"look_{lang}", "") or (row.text if row else "") or self.look_en
-
-    @property
-    def looks(self) -> dict[str, str]:
-        own = {k[5:]: getattr(self, k) for k in ("look_hi", "look_ta", "look_mr", "look_en")}
-        return {k: v for k, v in {**own, **{k: r.text for k, r in self.extra_looks.items()}}.items() if v}
-
-    def set_looks(self, looks: dict[str, str]) -> None:
-        for lang, text in looks.items():
-            if hasattr(type(self), f"look_{lang}"):
-                setattr(self, f"look_{lang}", text)
-            elif not text:
-                self.extra_looks.pop(lang, None)
-            elif lang in self.extra_looks:
-                self.extra_looks[lang].text = text
-            else:
-                self.extra_looks[lang] = MedicineLook(lang=lang, text=text)
-
-
-class MedicineLook(Base):
-    __tablename__ = "medicine_looks"
-    medicine_id: Mapped[int] = mapped_column(ForeignKey("medicines.id"), primary_key=True)
-    lang: Mapped[str] = mapped_column(String(8), primary_key=True)
-    text: Mapped[str] = mapped_column(String(120), default="")
+        return getattr(self, f"look_{lang}", "") or self.look_en
 
 
 class Call(Base):

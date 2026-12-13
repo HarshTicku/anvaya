@@ -7,43 +7,43 @@ medicine, ring the patient now, and confirm or cancel. Anything else is "unclear
 import difflib
 import re
 
-from app import locales
 from app.schemas import CareAction, CareParse
 
-def _words(key: str) -> list[str]:
-    return list(dict.fromkeys(w for found in locales.table("assistant", "rules", key).values() for w in found))
+YES = {"haan", "han", "haa", "ha", "yes", "yeah", "yep", "ok", "okay", "theek", "thik", "sure", "confirm", "ji", "bilkul",
+       "karo", "kardo", "proceed", "go"}
+NO = {"nahi", "nahin", "nai", "no", "nope", "cancel", "mat", "ruko", "rehne", "dont", "don't", "stop", "chhodo"}
 
+SUMMARY = re.compile(r"\b(summary|haal|hal|kaisi|kaise|kaisa|how\s+(is|was|are|has)|how's|update|report|batao|bataao|bata\s+do|"
+                     r"kya\s+hua|doing|sunao|status|overview|din\s+kaisa)\b")
+WEEK = re.compile(r"\b(week|weekly|hafta|hafte|hafton|7\s*din|saat\s+din|last\s+few\s+days)\b")
+MONTH = re.compile(r"\b(month|monthly|mahina|mahine|30\s*din|tees\s+din)\b")
 
-def _mapping(key: str) -> dict:
-    return {k: v for found in locales.table("assistant", "rules", key).values() for k, v in found.items()}
-
-
-def _any(key: str) -> str:
-    return "(?:" + "|".join(_words(key)) + ")"
-
-
-def _rx(key: str) -> re.Pattern:
-    return re.compile(rf"\b{_any(key)}\b")
-
-
-YES = set(_words("yes"))
-NO = set(_words("no"))
-SUMMARY, WEEK, MONTH = _rx("summary"), _rx("week"), _rx("month")
-MORNING, EVENING = _rx("morning"), _rx("evening")
-CALL, RING_NOW, REMOVE, ADD = _rx("call"), _rx("ring_now"), _rx("remove"), _rx("add")
-STOCK, STOCK_ADD = _rx("stock"), _rx("stock_add")
+MORNING = re.compile(r"\b(subah|subha|morning|savere|sawere|am)\b")
+EVENING = re.compile(r"\b(shaam|sham|evening|raat|night|pm)\b")
+CALL = re.compile(r"\b(call|calls|phone|ring|fone)\b")
+RING_NOW = re.compile(r"\b(abhi|now|right\s+away|turant|immediately)\b")
+REMOVE = re.compile(r"\b(band|bandh|stop|hata|hatao|hata\s+do|remove|delete|discontinue|chhod|nikal)\b")
+ADD = re.compile(r"\b(add|jodo|jod\s+do|shuru|start|new|nayi|naya|likh\s+do|prescribe|prescribed|daal\s+do|dal\s+do)\b")
+STOCK = re.compile(r"\b(goli|goliyan|goliya|golia|tablet|tablets|tabs|pills|pill|stock|strip|strips|refill|bachi|left|patta|patte)\b")
+STOCK_ADD = re.compile(r"\b(refill|more|aur|extra|laaye|laye|le\s+aaya|le\s+aaye|kharid|kharidi|bought|plus|added|aa\s+gayi|aa\s+gaye)\b")
 UNIT = re.compile(r"(\d+(?:\.\d+)?)\s*(mg|mcg|ml|g|iu|units?)\b")
-SUGAR, BP, HIGH, LOW = _rx("sugar"), _rx("bp"), _rx("high"), _rx("low")
-BOTH, ONLY, TODAY, AS_WELL = _rx("both"), _rx("only"), _rx("today"), _rx("as_well")
-CALL_VERB = re.compile(rf"\b(?:call|phone|ring)\s+{_any('call_verbs')}\b")
-SET_VERB = _rx("set_verbs")
-SPLIT = re.compile(rf"\b{_any('split')}\b|[;,]")
-TIME_PREFIXES = _mapping("time_prefixes")   # "saade 8" -> 8:30, "paune 9" -> 8:45
-PREFIXED_TIME = re.compile(r"\b(" + "|".join(TIME_PREFIXES) + r")\s+(\d{1,2})\b")
-CLOCK_TIME = re.compile(r"\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|" + "|".join(_words("oclock")) + r")?\b")
-NUM_WORDS = _mapping("numbers")
-STOP = set(_words("stop_words")) | {"mg", "mcg"}
-CANCEL_PHRASES, CONFIRM_PHRASES = _words("cancel_phrases"), _words("confirm_phrases")
+SUGAR = re.compile(r"\b(sugar|glucose|shugar)\b")
+BP = re.compile(r"\b(bp|b\.p\.|blood\s+pressure|pressure)\b")
+HIGH = re.compile(r"\b(max|maximum|upar|above|zyada|jyada|high|upper|over)\b")
+LOW = re.compile(r"\b(min|minimum|neeche|niche|below|kam|low|lower|under)\b")
+BOTH = re.compile(r"\b(dono|both|twice|do\s+baar|subah\s+(aur\s+)?shaam|morning\s+and\s+evening)\b")
+ONLY = re.compile(r"\b(sirf|only|bas|just)\b")
+
+NUM_WORDS = {"teen": 3, "chaar": 4, "char": 4, "paanch": 5, "panch": 5, "chhe": 6, "aath": 8, "nau": 9, "das": 10,
+             "bees": 20, "tees": 30, "chalis": 40, "chaalis": 40, "pachas": 50, "pachaas": 50, "sau": 100,
+             "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+             "ten": 10, "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40,
+             "fifty": 50, "sixty": 60, "ninety": 90, "hundred": 100}
+STOP = {"ka", "ki", "ke", "ko", "kar", "karo", "do", "de", "dena", "the", "a", "an", "to", "for", "and", "aur", "mein", "me",
+        "add", "new", "nayi", "naya", "dawai", "dawa", "medicine", "tablet", "goli", "please", "plz", "maa", "papa", "mummy",
+        "her", "his", "their", "list", "jodo", "shuru", "start", "likh", "daal", "dal", "subah", "shaam", "morning",
+        "evening", "raat", "night", "roz", "daily", "ek", "baar", "mg", "mcg", "prescribe", "prescribed", "doctor", "ne",
+        "hai", "hain", "bhi", "also", "with", "wali", "wala", "se", "par", "pe", "on", "in", "at", "of", "is", "nahi"}
 
 
 def norm(text: str) -> str:
@@ -73,12 +73,12 @@ def find_medicine(t: str, meds) -> object | None:
 
 def parse_time(t: str, slot: str | None) -> str | None:
     """'9 baje', '9:30', 'saade 8', 'sawa 7', 'paune 9', '21:00', '8 pm' -> 'HH:MM'."""
-    m = PREFIXED_TIME.search(t)
+    m = re.search(r"\b(saade|sade|sawa|paune)\s+(\d{1,2})\b", t)
     if m:
-        offset, mins = TIME_PREFIXES[m.group(1)]
-        h = int(m.group(2)) + offset
+        h = int(m.group(2))
+        h, mins = {"saade": (h, 30), "sade": (h, 30), "sawa": (h, 15), "paune": (h - 1, 45)}[m.group(1)]
     else:
-        m = CLOCK_TIME.search(t)
+        m = re.search(r"\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|baje|bajey|bje|o'clock|oclock)?\b", t)
         if not m or not (m.group(2) or m.group(3) or slot):
             return None
         h, mins = int(m.group(1)), int(m.group(2) or 0)
@@ -128,7 +128,7 @@ def _clause(t: str, meds) -> list[CareAction]:
         hhmm = parse_time(t, slot)
         if slot and hhmm:
             return [CareAction(kind="set_call_time", slot=slot, time=hhmm)]
-        if RING_NOW.search(t) or CALL_VERB.search(t):
+        if RING_NOW.search(t) or re.search(r"\b(call|phone|ring)\s+(karo|kar\s+do|lagao|her|him|them)\b", t):
             return [CareAction(kind="ring_now")]
         return []
 
@@ -138,7 +138,7 @@ def _clause(t: str, meds) -> list[CareAction]:
         unit = UNIT.search(t)
         if unit:
             return [CareAction(kind="set_dose", medicine_id=med.id, dose=f"{unit.group(1)} {unit.group(2)}")]
-        if nums and (STOCK.search(t) or SET_VERB.search(t)):
+        if nums and (STOCK.search(t) or re.search(r"\b(kar\s+do|set|make|karo)\b", t)):
             kind = "add_stock" if STOCK_ADD.search(t) else "set_stock"
             return [CareAction(kind=kind, medicine_id=med.id, value=nums[0])]
         if BOTH.search(t):
@@ -147,7 +147,7 @@ def _clause(t: str, meds) -> list[CareAction]:
         if slot:
             if ONLY.search(t):
                 return [CareAction(kind="set_med_times", medicine_id=med.id, times=[slot])]
-            if AS_WELL.search(t):
+            if re.search(r"\b(bhi|also|too|add)\b", t):
                 return [CareAction(kind="set_med_times", medicine_id=med.id,
                                    times=sorted(set(med.times or []) | {slot}, key=["morning", "evening"].index))]
             return [CareAction(kind="set_med_times", medicine_id=med.id, times=[slot])]
@@ -168,7 +168,7 @@ def parse(text: str, meds) -> CareParse:
     if not t:
         return CareParse(intent="unclear")
     # Several requests in one breath ("Amlodipine band karo aur Telmisartan add karo"): only if every part parses.
-    parts = [p for p in SPLIT.split(t) if p.strip()]
+    parts = [p for p in re.split(r"\b(?:aur|and|phir|then|also)\b|[;,]", t) if p.strip()]
     if len(parts) > 1:
         acts = [_clause(p.strip(), meds) for p in parts]
         if all(acts):
@@ -179,12 +179,12 @@ def parse(text: str, meds) -> CareParse:
 
     words = t.split()  # a short yes / no answers the question "shall I?"
     if len(words) <= 5 and not find_medicine(t, meds) and not numbers(t) and not SUMMARY.search(t):
-        if NO.intersection(words) or any(p in t for p in CANCEL_PHRASES):
+        if NO.intersection(words) or "mat karo" in t or "rehne do" in t:
             return CareParse(intent="cancel", confidence=0.9)
-        if YES.intersection(words) or any(p in t for p in CONFIRM_PHRASES):
+        if YES.intersection(words) or "kar do" in t or "go ahead" in t:
             return CareParse(intent="confirm", confidence=0.9)
 
-    if SUMMARY.search(t) or WEEK.search(t) or MONTH.search(t) or TODAY.search(t):
+    if SUMMARY.search(t) or WEEK.search(t) or MONTH.search(t) or re.search(r"\b(aaj|today)\b", t):
         period = "month" if MONTH.search(t) else "week" if WEEK.search(t) else "today"
         return CareParse(intent="summary", period=period, confidence=0.85)
     return CareParse(intent="unclear")
