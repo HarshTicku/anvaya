@@ -94,7 +94,7 @@ export default function CallPage({ params }: { params: { id: string } }) {
       let next: Turn | null = null;
       try {
         if (serverStt.current) {
-          const r = await v.listen();
+          const r = await v.listen(turn.pause_ms);
           if (!alive()) return;
           setMode("thinking");
           if (r.kind === "speech") {
@@ -113,7 +113,7 @@ export default function CallPage({ params }: { params: { id: string } }) {
                 if (!watch.didResume()) { watch.stop(); next = out.t; break; }
                 v.stopPlayback();
                 setMode("listening");
-                const more = await v.listen();
+                const more = await v.listen(turn.pause_ms);
                 if (!alive()) return;
                 await sent.catch(() => null);   // the first half must be on the server before we amend it
                 setMode("thinking");

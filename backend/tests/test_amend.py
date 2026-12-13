@@ -1,6 +1,7 @@
 """Patient paused mid-sentence, Anvaya started processing, then they kept talking: the phone resends the whole
 sentence with amend=true and the server undoes the first half's effects before handling the full sentence."""
 from app import clock
+from tests.conftest import evenings_only
 from app.models import Alert, Call, DoseEvent, Medicine, Patient, Symptom
 from app.seed import seed
 
@@ -56,6 +57,7 @@ def test_amend_restores_stock_and_removes_records_of_the_first_half(client, db):
 
 def test_amend_reopens_a_call_the_first_half_ended(client, db):
     k, cid = _start(client, db, slot="evening")
+    evenings_only(db, k)
     for a in ["haan bolo", "haan le li", "theek"]:
         say(client, cid, a)
     end = say(client, cid, "theek")                       # last answer -> goodbye, call completed

@@ -1,6 +1,7 @@
 """Anvaya's AI-written acknowledgement: echoes what the patient said, never advises. Unsafe -> fixed template."""
 import pytest
 
+from tests.conftest import evenings_only
 from app.engine import nlu
 from app.engine.ack import safe_ack
 from app.engine.call_engine import CallEngine
@@ -49,6 +50,7 @@ def kamla(db):
 
 
 def _at_appetite(db, kamla):
+    evenings_only(db, kamla)
     c = Call(patient_id=kamla.id, direction="outbound", slot="evening", status="ringing", attempt=1, state={}, transcript=[])
     db.add(c); db.commit()
     e = CallEngine(db, c); e.start()

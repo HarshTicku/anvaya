@@ -5,8 +5,9 @@ os.environ["SARVAM_API_KEY"] = ""
 os.environ["OPENAI_API_KEY"] = ""
 # tests must not depend on the developer's .env provider switch: pin the defaults
 os.environ["STT_PROVIDERS"] = "sarvam,openai,gemini"
-os.environ["TTS_PROVIDERS"] = "sarvam,openai,gemini"
+os.environ["TTS_PROVIDERS"] = "sarvam,gemini,openai"
 os.environ["LLM_PROVIDERS"] = "openai,gemini"
+os.environ["WELLBEING_EVERY_CALL"] = "false"
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -47,3 +48,10 @@ def client(db):
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
+
+
+def evenings_only(db, patient):
+    """A patient with no morning call, so sleep and appetite are asked in the evening."""
+    for m in patient.medicines:
+        m.times = [t for t in (m.times or []) if t != "morning"]
+    db.commit()

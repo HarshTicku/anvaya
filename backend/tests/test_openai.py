@@ -54,8 +54,9 @@ def test_defaults_are_best_per_task():
     from app.config import Settings
     f = Settings.model_fields
     assert f["stt_providers"].default == "sarvam,openai,gemini"   # Sarvam: returns nothing on noise (no invented answers)
-    assert f["tts_providers"].default == "sarvam,openai,gemini"   # natural Indian voices first
+    assert f["tts_providers"].default == "sarvam,gemini,openai"   # natural Indian voices first
     assert f["llm_providers"].default == "openai,gemini"
+    assert f["gemini_tts_model"].default   # without a model Gemini would be skipped and OpenAI would be second
 
 
 def test_slow_openai_stt_falls_back_to_sarvam(monkeypatch):
@@ -78,3 +79,58 @@ def test_openai_only(monkeypatch):
     monkeypatch.setattr(settings, "tts_providers", "openai")
     monkeypatch.setattr(settings, "llm_providers", "openai")
     assert speech.stt_providers() == ["openai"] and speech.tts_provider() == "openai" and llm.name() == "openai"
+
+
+def test_voices_come_from_settings(monkeypatch):
+    """A voice is changed in .env only: each provider asks for the configured one."""
+    import base64
+    import httpx
+    sent = []
+
+    class Reply:
+        status_code, text, content = 200, "", b"wav"
+        def json(self):
+            return {"audios": [base64.b64encode(b"wav").decode()]}
+
+    monkeypatch.setattr(httpx, "post", lambda url, **k: sent.append(k["json"]) or Reply())
+    monkeypatch.setattr(sarvam, "available", lambda: True)
+    monkeypatch.setattr(settings, "sarvam_tts_voice", "ishita")
+    monkeypatch.setattr(settings, "sarvam_tts_voice_ta", "ritu")
+    sarvam.tts("namaste", "hi")
+    sarvam.tts("vanakkam", "ta")
+    assert [p["speaker"] for p in sent] == ["ishita", "ritu"]
+
+
+def test_changing_a_voice_does_not_replay_the_old_recording(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "audio_dir", str(tmp_path))
+    monkeypatch.setattr(settings, "tts_providers", "sarvam")
+    monkeypatch.setattr(sarvam, "available", lambda: True)
+    monkeypatch.setattr(sarvam, "tts", lambda *a: settings.sarvam_tts_voice.encode())
+    monkeypatch.setattr(settings, "sarvam_tts_voice", "priya")
+    first = speech.tts("namaste", "hi")
+    monkeypatch.setattr(settings, "sarvam_tts_voice", "ishita")
+    assert speech.tts("namaste", "hi") != first
+
+
+def test_gemini_voice_calls_the_api_directly_with_the_configured_voice(monkeypatch):
+    """The installed google-genai library sends speechConfig in a form the API rejects (400)."""
+    import base64
+    import io
+    import wave
+    import httpx
+    sent = {}
+
+    class Reply:
+        status_code, text = 200, ""
+        def json(self):
+            data = base64.b64encode(b"\x00\x00" * 24000).decode()
+            return {"candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "audio/L16;rate=24000", "data": data}}]}}]}
+
+    monkeypatch.setattr(httpx, "post", lambda url, **k: sent.update(url=url, **k) or Reply())
+    monkeypatch.setattr(gemini, "tts_available", lambda: True)
+    monkeypatch.setattr(settings, "gemini_tts_voice", "Aoede")
+    w = wave.open(io.BytesIO(gemini.tts("namaste", "hi")))
+    assert w.getframerate() == 24000 and w.getnframes() == 24000
+    assert settings.gemini_tts_model in sent["url"]
+    speech_config = sent["json"]["generationConfig"]["speechConfig"]
+    assert speech_config["voiceConfig"]["prebuiltVoiceConfig"]["voiceName"] == "Aoede"

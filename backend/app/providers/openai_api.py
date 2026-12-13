@@ -46,6 +46,10 @@ def transcribe(wav: bytes, language: str, hints: list[str] | None = None, questi
         raise ProviderError(f"openai stt: {e}") from e
 
 
+def voice_id(language: str) -> str:
+    return f"{settings.openai_tts_model}/{settings.openai_tts_voice}"
+
+
 def tts(text: str, language: str) -> bytes:
     if not available():
         raise ProviderError("openai unavailable")

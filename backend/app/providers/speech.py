@@ -45,7 +45,7 @@ def tts(text: str, language: str) -> tuple[str | None, str | None]:
     for name in _order(settings.tts_providers):
         if not _tts_ok(name):
             continue
-        key = hashlib.sha1(f"{name}|{language}|{text}".encode()).hexdigest()
+        key = hashlib.sha1(f"{name}|{MODULES[name].voice_id(language)}|{language}|{text}".encode()).hexdigest()
         path = os.path.join(settings.audio_dir, "tts", f"{key}.wav")
         try:
             if os.path.exists(path):

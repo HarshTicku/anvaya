@@ -7,7 +7,7 @@ export type ListenResult = { kind: "speech"; wav: Blob; ms: number; score: numbe
 
 const FRAME_MS = 50;
 const START_MS = 150;        // speech must last this long to count
-const END_MS = 1500;         // trailing quiet that ends a turn: long enough for an elder's mid-sentence pause
+const END_MS = 1500;         // default trailing quiet that ends a turn; each question sends its own (pause_ms)
 const SILENCE_MS = 8000;     // nobody spoke
 const RESUME_MS = 300;       // talking again this long (confirmed speech) while Anvaya prepares = same sentence
 const MAX_UTTER_MS = 60000;  // a long answer is fine; only endless non-speech sound counts as a noisy room
@@ -23,7 +23,8 @@ const PREROLL_MS = 800;       // audio kept from before speech is confirmed (Sil
 
 /** Detector decisions, only when window.__anvayaDebug is set (tests / troubleshooting). */
 function vadLog(event: string, data: object) {
-  if ((window as unknown as { __anvayaDebug?: boolean }).__anvayaDebug) console.log(`[vad] ${event} ${JSON.stringify(data)}`);
+  // TEMP-LOG: always on for localhost
+  if ((window as unknown as { __anvayaDebug?: boolean }).__anvayaDebug || location.hostname === "localhost") console.log(`[vad] ${event} ${JSON.stringify(data)}`);
 }
 
 export class VoiceIO {
@@ -188,7 +189,7 @@ export class VoiceIO {
    *  Loudness opens a segment (so short words are never clipped); when it closes, the segment is
    *  sent only if Silero's peak score says it was speech — coughs, knocks and fans are dropped and
    *  we keep listening. */
-  listen(): Promise<ListenResult> {
+  listen(endMs: number = END_MS): Promise<ListenResult> {
     return new Promise((resolve) => {
       let waited = 0, quiet = 0, utter = 0;
       let inSpeech = this.recording; // barge-in carried over
@@ -213,7 +214,7 @@ export class VoiceIO {
         // talking stopped: room went quiet, or Silero says speech ended while noise carries on
         const stopped = !loud || (this.vadReady && this.peak >= SPEECH_VERIFY && this.prob < SPEECH_OFF);
         quiet = stopped ? quiet + FRAME_MS : 0;
-        if (quiet >= END_MS) {
+        if (quiet >= endMs) {
           vadLog(this.isSpeech() ? "send" : "drop-blip", { peak: this.peak, prob: this.prob, utter, ready: this.vadReady });
           if (this.isSpeech()) finish({ kind: "speech", wav: this.encodeWav(), ms: utter - quiet, score: this.vadReady ? this.peak : -1 });
           else drop(); // cough / knock / click: ignore, keep listening

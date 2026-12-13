@@ -7,6 +7,7 @@ from app.engine.call_engine import CallEngine
 from app.models import Alert, Call, DoseEvent, Medicine, Patient, Symptom
 from app.schemas import NLUResult
 from app.seed import seed
+from tests.conftest import evenings_only
 
 
 @pytest.fixture
@@ -16,6 +17,8 @@ def kamla(db):
 
 
 def start(db, p, slot="evening"):
+    if slot == "evening":
+        evenings_only(db, p)
     c = Call(patient_id=p.id, direction="outbound", slot=slot, status="ringing", attempt=1, state={}, transcript=[])
     db.add(c); db.commit()
     e = CallEngine(db, c)
@@ -106,8 +109,8 @@ def test_family_is_mentioned_once_per_turn(db, kamla, monkeypatch):
     assert t.line.count("bata dungi") <= 1
 
 
-def test_ran_out_medicine_is_not_asked_for_a_pill_count(db, kamla):
-    c, e, _ = start(db, kamla, slot="morning")          # Amlodipine is low on stock -> normally a count question
+def test_ran_out_medicine_is_recorded_as_no_stock(db, kamla):
+    c, e, _ = start(db, kamla, slot="morning")
     lines = [e.handle(a).line for a in ["haan bolo", "haan le li", "nahi li, khatam ho gayi thi", "haan le li", "theek", "theek"]]
     assert not any("Kitni goliyan" in l for l in lines)
     assert db.query(Medicine).filter_by(patient_id=kamla.id, brand="Amlodipine").one().stock == 0

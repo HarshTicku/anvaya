@@ -1,4 +1,4 @@
-"""Fixed rules the app keeps: emergency safety net, readings, number words, templates."""
+"""Fixed rules the app keeps: emergency safety net, readings, templates."""
 import pytest
 
 from app.engine import keywords as kw
@@ -29,11 +29,6 @@ def test_parse_number(text, lang, n):
 
 def test_parse_number_none():
     assert kw.parse_number("pata nahi", "hi") is None
-
-
-def test_number_words():
-    assert kw.number_words(140, "hi") == "Ek sau chaalees"
-    assert kw.number_words(10, "hi") == "Das"
 
 
 def test_red_flags():

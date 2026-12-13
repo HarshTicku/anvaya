@@ -1,7 +1,7 @@
 export const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export type Turn = {
-  call_id: number; line: string; line_en: string; step: string; listen: boolean; ended: boolean;
+  call_id: number; line: string; line_en: string; step: string; listen: boolean; ended: boolean; pause_ms?: number;
   language: string; audio_b64: string | null; tts_provider: string | null;
   patient_text: string | null; stt_provider: string | null; outcome: string | null;
 };

@@ -114,20 +114,6 @@ def parse_number(text: str, lang: str) -> float | None:
     return (total + cur) if found else None
 
 
-def number_words(n: int, lang: str) -> str:
-    n = int(n)
-    if lang != "hi" or n <= 0 or n >= 1000:
-        return str(n)
-    parts = []
-    if n >= 100:
-        parts += [HI_1_99[n // 100 - 1], "sau"]
-        n %= 100
-    if n:
-        parts.append(HI_1_99[n - 1])
-    s = " ".join(parts)
-    return s[:1].upper() + s[1:]
-
-
 # --------------------------------------------------------------------------- detectors
 
 def detect_red_flags(text: str) -> list[str]:

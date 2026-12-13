@@ -14,14 +14,20 @@ log = logging.getLogger("anvaya.nlu")
 
 EXPECT_HELP = {
     "yes_no": "Patient answers a yes/no question. intent: yes | no | later (wants to talk later) | concern | off_topic | unclear.",
-    "confirm": "Patient confirms a read-back. intent: yes | no | number (they say a different number, put it in value) | correction | unclear.",
     "dose": ("Patient says whether they took the CURRENT medicine. intent: taken | not_taken | partial | pending (will take now) | "
              "correction (changes an earlier answer about a medicine; set medicine_id and status) | concern | off_topic | unclear. "
-             "status: taken | missed | partial | pending | unclear."),
-    "reason": "Patient explains why a dose was missed. intent: reason. reason: forgot | side_effect | ran_out | felt_fine | other. Put side-effect symptoms in symptoms (English, snake_case e.g. dizziness, nausea).",
+             "status: taken | missed | partial | pending | unclear. "
+             "reason: set ONLY if this sentence itself says why it was not taken. A bare no / 'nahi li' / 'not taken' "
+             "gives no why: reason null. Never guess forgot or felt_fine."),
+    "reason": ("Patient explains why a dose was missed. intent: reason | off_topic | unclear. reason: forgot (includes 'yaad nahi raha') | "
+               "side_effect (taking it causes trouble) | ran_out | felt_fine | other (a clear cause not listed: fasting, travelling, cost, hard to swallow) | "
+               "refused (does not want to take it and gives no other cause) | vague (no real cause: 'bas aise hi', 'pata nahi', a bare yes or no). "
+               "If they talk about something that is not why it was missed, intent off_topic. "
+               "Put side-effect symptoms in symptoms (English, snake_case e.g. dizziness, nausea)."),
+    "same_reason": ("Patient is asked whether this medicine was missed for the same reason as the previous one. intent: yes | no | off_topic | unclear. "
+                    "If they name a reason, also set reason: forgot | side_effect | ran_out | felt_fine | other | refused."),
     "since": "Patient says since when a symptom started. intent: reason. Put the duration in short English in extra (e.g. '2 days').",
     "wellbeing": "Patient describes sleep/appetite/energy. intent: wellbeing. wellbeing_ok: true if fine, false otherwise. Add symptoms if any.",
-    "number": "Patient says a count of tablets. intent: number, value = the number. If they say they don't know / can't count / will check later, intent dont_know. If you can't tell, intent unclear.",
     "concern": "Patient describes a health concern. intent: concern (or no if they have nothing more to say). List symptoms in English snake_case.",
 }
 

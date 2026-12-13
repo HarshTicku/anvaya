@@ -145,8 +145,8 @@ def seed(db) -> None:
 
 def _sample_transcript(p, slot, side_effect: bool, outcome: str) -> list[dict]:
     if p.language == "hi":
-        t = [("anvaya", f"Namaste {p.honorific}, main Anvaya. {'Subah' if slot == 'morning' else 'Shaam'} ki dawai ka samay ho gaya. Do minute baat karein?",
-              "Namaste, I'm Anvaya. It's time for your medicines. Can we talk for two minutes?"),
+        t = [("anvaya", f"Namaste {p.honorific}, main Anvaya. {'Subah' if slot == 'morning' else 'Shaam'} ki dawai ka samay ho gaya. Abhi baat karein?",
+              "Namaste, I'm Anvaya. It's time for your medicines. Can we talk now?"),
              ("patient", "Haan bolo", "Yes, go ahead")]
         if side_effect:
             t += [("anvaya", "Amlodipine, chhoti peeli goli, le li?", "Amlodipine, small yellow tablet, taken?"),
@@ -157,8 +157,8 @@ def _sample_transcript(p, slot, side_effect: bool, outcome: str) -> list[dict]:
             t += [("anvaya", "Metformin, safed gol goli, le li?", "Metformin, white round tablet, taken?"),
                   ("patient", "Haan le li", "Yes, taken")]
     else:
-        t = [("anvaya", f"வணக்கம் {p.honorific}, நான் அன்வயா. மாத்திரை நேரம் ஆச்சு. இரண்டு நிமிஷம் பேசலாமா?",
-              "Hello, I'm Anvaya. It's time for your medicines. Can we talk for two minutes?"),
+        t = [("anvaya", f"வணக்கம் {p.honorific}, நான் அன்வயா. மாத்திரை நேரம் ஆச்சு. இப்போ பேசலாமா?",
+              "Hello, I'm Anvaya. It's time for your medicines. Can we talk now?"),
              ("patient", "சரி சொல்லுங்க", "Okay, go ahead")]
         if outcome == "red_flag":
             t += [("patient", "மூச்சு வாங்குது", "I'm short of breath"),

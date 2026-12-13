@@ -14,11 +14,18 @@ BCP47 = {"hi": "hi-IN", "ta": "ta-IN", "mr": "mr-IN", "en": "en-IN"}
 # Romanized output for Hindi/Marathi (matches the keyword engine and Hinglish answers);
 # Tamil stays in Tamil script.
 STT_MODE = {"hi": "translit", "mr": "translit", "ta": "transcribe", "en": "transcribe"}
-VOICE = {"hi": "priya", "mr": "priya", "en": "priya", "ta": "kavitha"}  # female: Anvaya says "bata rahi hoon"
 
 
 def available() -> bool:
     return bool(settings.sarvam_api_key)
+
+
+def _speaker(language: str) -> str:
+    return settings.sarvam_tts_voice_ta if language == "ta" else settings.sarvam_tts_voice
+
+
+def voice_id(language: str) -> str:
+    return f"{settings.sarvam_tts_model}/{_speaker(language)}"
 
 
 def _headers() -> dict:
@@ -47,7 +54,7 @@ def tts(text: str, language: str) -> bytes:
     try:
         r = httpx.post(f"{BASE}/text-to-speech", headers=_headers(), timeout=20,
                        json={"text": text[:2400], "target_language_code": BCP47.get(language, "hi-IN"),
-                             "model": settings.sarvam_tts_model, "speaker": VOICE.get(language, "priya"),
+                             "model": settings.sarvam_tts_model, "speaker": _speaker(language),
                              "pace": 0.9})
         if r.status_code != 200:
             raise ProviderError(f"sarvam tts {r.status_code}: {r.text[:200]}")
