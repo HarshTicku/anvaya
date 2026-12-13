@@ -11,7 +11,7 @@ import random
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from app import clock
+from app import clock, locales
 from app.config import settings
 from app.db import SessionLocal
 from app.engine.templates import ACKS
@@ -43,7 +43,7 @@ class PhoneSession:
         self.call_id: int | None = None
         self.call_sid: str | None = None
         self.stream_sid: str | None = None
-        self.lang = "hi"
+        self.lang = locales.DEFAULT
         self.closed = False
         self.line_n = 0
         self.cur_mark: str | None = None            # the line mark we are waiting for (listener "speaking")

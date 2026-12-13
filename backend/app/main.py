@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.db import SessionLocal, init_db
-from app.routers import alerts, assistant, calls, health, live, patients, reports, tts_files, twilio, twilio_stream
+from app.routers import alerts, assistant, calls, health, languages, live, patients, reports, tts_files, twilio, twilio_stream
 
 
 def _app_logging() -> None:
@@ -43,6 +43,7 @@ app.add_middleware(
     allow_methods=["*"], allow_headers=["*"],
 )
 app.include_router(health.router)
+app.include_router(languages.router)
 app.include_router(patients.router)
 app.include_router(alerts.router)
 app.include_router(calls.router)

@@ -12,7 +12,8 @@ import TodayMeds from "@/components/dash/TodayMeds";
 import { RotatingWord, Waveform } from "@/components/home/fx";
 import PetalVoice from "@/components/voice/PetalVoice";
 import { fadeUp, PatientSwitcher, Waiting } from "@/components/shell/Shared";
-import { LANG_NAME, ring, type Patient } from "@/lib/api";
+import { ring, type Patient } from "@/lib/api";
+import { langName, useLanguages } from "@/lib/languages";
 import { useApp } from "@/lib/store";
 
 function nextCallLabel(n: Patient["next_call"]) {
@@ -26,6 +27,7 @@ function nextCallLabel(n: Patient["next_call"]) {
 /** Today at a glance, on one screen: who, what their body told Anvaya, today's doses, the trend and stock.
  *  Everything else lives on Alerts, Health and Calls. */
 export default function Dashboard() {
+  const languages = useLanguages();
   const { p, alerts, timeline, insights, offline, edit, ask } = useApp();
   const [rang, setRang] = useState<number | null>(null);
   // Set in the browser: the page is pre-rendered at build time, so a date computed during render would be stale.
@@ -80,7 +82,7 @@ export default function Dashboard() {
               </button>
             </div>
             <div className="mt-0.5 text-[12.5px] text-zinc-500">
-              <span className="tabular-nums">{p.age}</span> yrs · {p.city} · speaks {LANG_NAME[p.language]}
+              <span className="tabular-nums">{p.age}</span> yrs · {p.city} · speaks {langName(languages, p.language)}
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {p.conditions.map((c) => <span key={c} className="chip bg-zinc-100 px-2.5 py-0.5 text-[11.5px] text-zinc-600">{c}</span>)}

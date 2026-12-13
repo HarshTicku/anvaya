@@ -16,7 +16,7 @@ router = APIRouter()
 
 def med_dict(m: Medicine) -> dict:
     return {"id": m.id, "brand": m.brand, "generic": m.generic, "purpose": m.purpose, "dose": m.dose,
-            "look_hi": m.look_hi, "look_ta": m.look_ta, "look_mr": m.look_mr, "look_en": m.look_en,
+            "look_hi": m.look_hi, "look_ta": m.look_ta, "look_mr": m.look_mr, "look_en": m.look_en, "looks": m.looks,
             "times": m.times, "stock": m.stock, "aliases": m.aliases, "active": m.active}
 
 
@@ -106,7 +106,8 @@ def calls(pid: int, limit: int = 20, db: Session = Depends(get_db)):
 @router.post("/patients/{pid}/medicines")
 def add_medicine(pid: int, body: MedicineIn, db: Session = Depends(get_db)):
     get_patient(db, pid)
-    m = Medicine(patient_id=pid, **body.model_dump())
+    m = Medicine(patient_id=pid, **body.model_dump(exclude={"looks"}))
+    m.set_looks(body.looks)
     db.add(m)
     db.commit()
     return med_dict(m)
@@ -117,7 +118,9 @@ def patch_medicine(mid: int, body: MedicinePatch, db: Session = Depends(get_db))
     m = db.get(Medicine, mid)
     if not m:
         raise HTTPException(404)
-    for k, v in body.model_dump(exclude_none=True).items():
+    fields = body.model_dump(exclude_none=True)
+    m.set_looks(fields.pop("looks", {}))
+    for k, v in fields.items():
         setattr(m, k, v)
     db.commit()
     return med_dict(m)
