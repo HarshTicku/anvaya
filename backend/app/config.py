@@ -57,7 +57,7 @@ class Settings(BaseSettings):
 
     # Phone listener (same meaning as frontend/lib/audio.ts), milliseconds / scores
     listen_start_ms: float = 150
-    listen_end_ms: float = 1500
+    listen_end_ms: float = 1000  # trailing quiet that ends a turn; a patient who carries on is caught by amend
     listen_silence_ms: float = 8000
     listen_resume_ms: float = 300
     listen_max_utter_ms: float = 60000

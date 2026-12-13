@@ -23,7 +23,7 @@ const STEPS: Record<string, Step & { x: number; y: number }> = {
   phone: { x: C[1], y: R(0), title: "Patient's phone", sub: "Real call · browser backup", icon: "mobile_phone", tech: "Any phone via Twilio, or Chrome",
     file: "frontend/app/call/[id]", detail: "The patient only speaks. No smartphone, no typing, no app. On stage, the browser phone is the backup for the real call." },
   listener: { x: C[1], y: R(1), title: "Phone line & listener", sub: "Knows when they've finished", icon: "telephone_receiver", tech: "Twilio Media Streams · Silero VAD",
-    file: "services/listener.py", detail: "Streams the call's audio live, tells speech from fans and coughs, waits 1.5 s of quiet, stops talking if the patient interrupts, and joins a sentence back together if they paused mid-thought." },
+    file: "services/listener.py", detail: "Streams the call's audio live, tells speech from fans and coughs, waits 1 s of quiet, stops talking if the patient interrupts, and joins a sentence back together if they paused mid-thought." },
   stt: { x: C[1], y: R(2), title: "Speech → text", sub: "Built for Indian languages", icon: "speaking_head", tech: "Sarvam saaras (OpenAI, Gemini as backup)",
     file: "providers/speech.py", detail: "Writes the answer down, with the patient's own medicine names as hints so “Metformin” isn't misheard." },
   rules: { x: C[0], y: R(3), title: "Safety rules", sub: "Never depends on AI", icon: "shield", tech: "Fixed keyword + number rules",
@@ -74,7 +74,7 @@ const LINKS: [string, string, string, string, string?][] = [
 const PATH = ["phone", "listener", "stt", "rules", "nlu", "engine", "db", "notify", "tts", "phone"];
 const PATH_TEXT: Record<string, string> = {
   phone: "Kamla says: “Nahi li… chakkar aata hai isse.”",
-  listener: "Her voice streams in; 1.5 s of quiet — she's finished.",
+  listener: "Her voice streams in; 1 s of quiet — she's finished.",
   stt: "Sarvam writes it down: nahi li chakkar aata hai isse",
   rules: "Red-flag check: dizziness alone isn't an emergency.",
   nlu: "{ status: missed, reason: side_effect, symptoms: [dizziness] }",

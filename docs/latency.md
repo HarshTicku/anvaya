@@ -27,12 +27,16 @@ upload/download but adds Twilio's media path (~0.2–0.5 s).
 
 1. The stronger OpenAI model used to be asked only *after* nano was unsure (+1.2–1.5 s, sometimes Gemini too:
    2.7–4 s total). Now nano and mini are asked together and the first confident answer wins.
+2. Voice per sentence: a reply of several sentences is voiced sentence by sentence (each cached, new ones in
+   parallel, joined with a 0.12 s pause; never two different voices glued together). "Achha, ... . Metformin ... le li?"
+   now voices only the new first sentence; the question comes from the warm-up cache. Locally (OpenAI voice):
+   new-line turns ~1 s instead of ~2 s of voice; repeated sentences 0 s.
+3. End-of-speech wait 1.5 s → 1.0 s (`LISTEN_END_MS` for the phone, `END_MS` in `frontend/lib/audio.ts`):
+   0.5 s off every turn. A patient who carries on after the pause is still caught by amend (reply dropped,
+   whole sentence sent). Set `LISTEN_END_MS=1500` on Render to go back for the phone if rehearsals cut elders off.
 
 ## Next, by expected saving
 
 1. **Database next to Render** (~0.6 s/turn): move Supabase to Render's region (or Render to Supabase's), or cut queries.
-2. **New voice lines** (~2 s on 1 turn in 5): cache per sentence so a reply made of known sentences needs no fresh TTS;
-   or Sarvam streaming TTS.
-3. **End-of-speech wait** 1.5 s → ~1.0 s (~0.5 s/turn): the amend path already catches a patient who carries on.
-   Needs a real elderly-speaker test.
-4. **Smaller browser audio** (~0.3 s): send 16 kHz mono or compressed audio instead of 22–24 kHz WAV.
+2. **Smaller browser audio** (~0.3 s): send 16 kHz mono or compressed audio instead of 22–24 kHz WAV.
+3. **Sarvam streaming TTS** for the one genuinely new sentence per reply.
