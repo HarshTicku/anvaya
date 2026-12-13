@@ -246,11 +246,14 @@ def detect_slot(text: str) -> str | None:
 
 READING_MIN = {"sugar": 30, "bp": 50}  # below this a number is a tablet count, not a reading
 # ...unless it is the very next word ("sugar 25 aaya"): a dangerously low sugar must not pass as a tablet count.
+# A tablet word nearby still makes it a count ("sugar 20 goli bachi hai" is 20 tablets left).
 SUGAR_MIN_ADJACENT = 15
+TABLET_COUNT_WORDS = locales.words("tablet_count")
 
 
 def _reading_after(t: str, words, lang: str = "hi") -> tuple[float, bool] | None:
-    """The first number in the 5 words after a reading word, and whether it came straight after it."""
+    """The first number in the 5 words after a reading word, and whether it came straight after it with no
+    tablet word in those 5 words."""
     toks = t.split()
     for i in range(len(toks)):
         for w in words:
@@ -259,7 +262,8 @@ def _reading_after(t: str, words, lang: str = "hi") -> tuple[float, bool] | None
                 after = toks[i + len(wt): i + len(wt) + 5]
                 v = parse_number(" ".join(after), lang, pick="first")
                 if v is not None:
-                    return v, bool(after) and parse_number(after[0], lang) == v
+                    adjacent = bool(after) and parse_number(after[0], lang) == v
+                    return v, adjacent and not _has(" ".join(after), TABLET_COUNT_WORDS)
     return None
 
 

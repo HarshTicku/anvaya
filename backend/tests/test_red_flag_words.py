@@ -45,12 +45,14 @@ def test_spoken_readings_in_devanagari(said, flag):
     ("shwas gheta yet nahi", "breathlessness"), ("श्वास घेता येत नाही", "breathlessness"),
     ("moochu vida mudiyala", "breathlessness"), ("மூச்சு விட முடியல", "breathlessness"),
     ("heart mein pain ho raha hai", "chest_pain"), ("my heart is hurting", "chest_pain"),
+    ("pain in my heart", "chest_pain"), ("heart mein dard hai", "chest_pain"),
 ])
 def test_review_gaps_in_the_red_flag_words_are_caught(said, flag):
     assert flag in kw.detect_red_flags(said)
 
 
-@pytest.mark.parametrize("said", ["heart ki goli li", "heart ki dawai khatam ho gayi", "shwas theek hai"])
+@pytest.mark.parametrize("said", ["heart ki goli li", "heart ki dawai khatam ho gayi", "shwas theek hai",
+                                  "heart ki goli li aur ghutne mein pain hai", "heart tablet and my knee pain"])
 def test_heart_medicine_talk_is_not_an_emergency(said):
     assert kw.detect_red_flags(said) == []
 
@@ -59,6 +61,7 @@ def test_heart_medicine_talk_is_not_an_emergency(said):
     ("BP 180/110 hai", "bp_high"), ("bp 180/110", "bp_high"), ("BP 120/80 hai", None), ("बीपी 85/60 आया", "bp_low"),
     ("sugar 25 aaya", "sugar_low"), ("sugar 18 hai", "sugar_low"),
     ("sugar ki 2 goli bachi hai", None), ("sugar ki goli 10 bachi", None),
+    ("sugar 20 goli bachi hai", None), ("sugar 25 tablets left", None), ("sugar 20 हैं गोली बची", None),
 ])
 def test_review_gaps_in_readings(said, flag):
     assert kw.reading_out_of_limits(said, None, {}) == flag

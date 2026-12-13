@@ -124,6 +124,11 @@ def deliver(db, alert: Alert) -> None:
     patient = db.get(Patient, alert.patient_id)
     if patient is None:
         return
+    # Claim the alert in the database before sending: two processes (two workers, an overlapping deploy, the
+    # start-up re-queue) handling the same alert must not both call and message the family.
+    claimed_at = clock.now()
+    if not _set_notified(db, alert.id, claimed_at, only_if_unset=True):
+        return
     log_entries: list[dict] = []
     call_ok = alert.priority == "red" and settings.twilio_ready() and not _called_recently(db, alert)
     twiml = None
@@ -150,8 +155,21 @@ def deliver(db, alert: Alert) -> None:
             log_entries.append(e)
     if log_entries:
         alert.notify_log = list(alert.notify_log or []) + log_entries
-        alert.notified_at = clock.now()
+        alert.notified_at = claimed_at
         db.commit()
+    else:  # nothing was sent (no reachable caregiver, prefs off): release the claim
+        _set_notified(db, alert.id, None)
+
+
+def _set_notified(db, alert_id: int, value, only_if_unset: bool = False) -> bool:
+    """Write notified_at straight to the database (committed). With only_if_unset, a conditional update that
+    succeeds for exactly one caller: the claim."""
+    q = db.query(Alert).filter(Alert.id == alert_id)
+    if only_if_unset:
+        q = q.filter(Alert.notified_at.is_(None))
+    n = q.update({Alert.notified_at: value}, synchronize_session=False)
+    db.commit()
+    return n == 1
 
 
 # ---- session hook ---------------------------------------------------------------------------

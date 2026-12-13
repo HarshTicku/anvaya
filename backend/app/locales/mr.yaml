@@ -134,6 +134,7 @@ vocab:
     after: [ho, आहे]
   unsure_or_ongoing: [mahit nahi]
   sugar: [sakhar, साखर]
+  tablet_count: [goli, golya, गोळी, गोळ्या, urlya, उरल्या]
   slots:
     morning: [sakal]
     evening: [sandhya]

@@ -146,6 +146,7 @@ vocab:
     word: [illa, illai, இல்லை, இல்ல]
   unsure_or_ongoing: [தெரியல, தெரியவில்லை, கொஞ்சம்]
   sugar: [சுகர், சர்க்கரை]
+  tablet_count: [மாத்திரை, maathirai, mathirai]
   bp: [பிபி, பிரஷர்]
   slots:
     morning: [காலை, kaalai]

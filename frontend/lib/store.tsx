@@ -57,19 +57,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const setPid = useCallback((id: number) => { setPidState(id); localStorage.setItem(KEY, String(id)); }, []);
 
   // One poll at a time: while the backend wakes (or is slow) ticks would otherwise pile up and land out of order.
+  // A refresh asked for during a poll (after an edit or an acknowledged alert) is not dropped: it runs once that
+  // poll ends, because the poll in flight may have read the data from before the change.
   const polling = useRef(false);
-  const refresh = useCallback(() => {
-    if (polling.current) return;
+  const again = useRef(false);
+  const refresh = useCallback(function poll() {
+    if (polling.current) { again.current = true; return; }
     polling.current = true;
     Promise.allSettled([
       getPatients().then((ps) => { setPatients(ps); setOffline(false); }).catch(() => setOffline(true)).finally(() => setLoaded(true)),
       getAlerts().then(setAlerts).catch(() => {}),
-    ]).finally(() => { polling.current = false; });
+    ]).finally(() => {
+      polling.current = false;
+      if (again.current) { again.current = false; poll(); }
+    });
     setTick((t) => t + 1);
   }, []);
   useEffect(() => {
     refresh();
-    const t = setInterval(refresh, 5000);
+    const t = setInterval(() => { if (!polling.current) refresh(); }, 5000);  // a busy poll skips the tick
     return () => clearInterval(t);
   }, [refresh]);
 

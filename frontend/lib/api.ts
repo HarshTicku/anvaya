@@ -33,13 +33,14 @@ export type CallRow = {
 export type TimelineDay = { date: string; symptoms: { name: string; kind: string; quote: string | null; quote_en: string | null }[]; doses: Record<string, number> };
 export type Providers = { stt: string[]; tts: string; nlu: string };
 
-// Reads give up after 15 s (a sleeping free-tier backend otherwise leaves the page hanging with no error).
-// Writes and call turns keep no limit: speech and understanding can legitimately take a while.
+// Plain reads give up after 15 s (a sleeping free-tier backend otherwise leaves the page hanging with no error).
+// Writes, call turns and reads that synthesize speech on the server (acks, the voice summary) pass
+// { slow: true } and keep no limit: speech and understanding can legitimately take a while.
 const READ_TIMEOUT_MS = 15000;
 
-async function j<T>(path: string, init?: RequestInit): Promise<T> {
+async function j<T>(path: string, init?: RequestInit, opts?: { slow?: boolean }): Promise<T> {
   const isRead = !init?.method || init.method === "GET";
-  const signal = init?.signal ?? (isRead && typeof AbortSignal !== "undefined" && "timeout" in AbortSignal
+  const signal = init?.signal ?? (isRead && !opts?.slow && typeof AbortSignal !== "undefined" && "timeout" in AbortSignal
     ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined);
   const r = await fetch(API + path, { cache: "no-store", ...init, signal });
   if (!r.ok) {
@@ -117,7 +118,7 @@ export type Language = {
 export const getLanguages = () => j<Language[]>("/languages");
 
 export type Ack = { text: string; audio_b64: string | null; provider: string | null };
-export const getAcks = (lang: string) => j<{ items: Ack[] }>(`/ack/${lang}`).then((r) => r.items).catch(() => [] as Ack[]);
+export const getAcks = (lang: string) => j<{ items: Ack[] }>(`/ack/${lang}`, undefined, { slow: true }).then((r) => r.items).catch(() => [] as Ack[]);
 
 
 // ---------- Family voice assistant ----------
@@ -153,4 +154,4 @@ export async function askAssistant(pid: number, p: { audio?: Blob; text?: string
 export const applyAssistant = (pid: number, actions: CareAction[], lang: string) =>
   post<ApplyOut>(`/assistant/${pid}/apply`, { actions, lang });
 export const getVoiceSummary = (pid: number, period: "today" | "week" | "month", lang: string) =>
-  j<{ summary: CareSummary; reply: string; audio_b64: string | null }>(`/assistant/${pid}/summary?period=${period}&lang=${lang}`);
+  j<{ summary: CareSummary; reply: string; audio_b64: string | null }>(`/assistant/${pid}/summary?period=${period}&lang=${lang}`, undefined, { slow: true });

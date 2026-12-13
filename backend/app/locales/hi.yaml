@@ -171,6 +171,7 @@ vocab:
   unsure_or_ongoing: [pata nahi, pata nahin, maloom nahi, samajh nahi, nahi ruk, nahi ja, kam nahi, gaya nahi, abhi
       bhi, thoda, shayad, पता नहीं, मालूम नहीं, समझ नहीं, नहीं रुक, नहीं जा, अभी भी, थोड़ा, शायद, thoda thoda]
   sugar: [shugar, शुगर, सुगर, ग्लूकोज]
+  tablet_count: [goli, goliyan, goliya, golia, bachi, bache, patta, patte, गोली, गोलियां, बची, पत्ता]
   bp: [बीपी, बी पी, प्रेशर, ब्लड प्रेशर]
   slots:
     morning: [subah, subha, savere]
