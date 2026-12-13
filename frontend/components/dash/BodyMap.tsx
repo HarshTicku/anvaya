@@ -62,7 +62,7 @@ export default function BodyMap({ symptoms }: { symptoms: SymptomSummary[] }) {
       </div>
       {/* The figure takes whatever height the column has left (the SVG is 1:2), so it never pushes the page into a scroll. */}
       <div className="body-map relative min-h-0 flex-1 py-3 pl-1">
-        <Model type="anterior" data={data} onClick={click} bodyColor="#cfd5cb" highlightedColors={COLORS}
+        <Model type="anterior" data={data} onClick={click} bodyColor="var(--body-base)" highlightedColors={COLORS}
           style={{ height: "100%", width: "auto", aspectRatio: "1 / 2", maxWidth: "55%" }}
           svgStyle={{ filter: "drop-shadow(0 10px 18px rgba(31,42,34,0.10))" }} />
       </div>
