@@ -5,6 +5,7 @@ import { AnimatePresence } from "framer-motion";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import MedicineEditor from "@/components/MedicineEditor";
 import Assistant, { type AssistantRequest } from "@/components/voice/Assistant";
+import { ASK_ANVAYA } from "@/lib/features";
 import {
   getAlerts, getCalls, getInsights, getPatients, getTimeline,
   type Alert, type CallRow, type Insight, type Patient, type TimelineDay,
@@ -40,9 +41,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [tick, setTick] = useState(0);
   const [editing, setEditing] = useState<Patient | null>(null);
   const [asking, setAsking] = useState<AssistantRequest | null>(null);
-  const ask = useCallback((r: AssistantRequest = {}) => setAsking(r), []);
+  const ask = useCallback((r: AssistantRequest = {}) => { if (ASK_ANVAYA) setAsking(r); }, []);
 
   useEffect(() => {
+    if (!ASK_ANVAYA) return;
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setAsking((a) => a ?? {}); }
     };
@@ -96,7 +98,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       {children}
       {editing && <MedicineEditor patient={editing} onClose={(changed) => { setEditing(null); if (changed) refresh(); }} />}
       <AnimatePresence>
-        {asking && p && (
+        {ASK_ANVAYA && asking && p && (
           <Assistant key="assistant" request={asking} patient={p} patients={patients} onPatient={setPid}
             onClose={() => setAsking(null)} onChanged={refresh} />
         )}
