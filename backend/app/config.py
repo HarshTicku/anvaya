@@ -15,6 +15,17 @@ class Settings(BaseSettings):
     gemini_fallback_models: list[str] = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]  # cheapest tier only
     gemini_tts_model: str = "gemini-3.1-flash-tts-preview"  # empty = skip Gemini for the voice
     gemini_tts_voice: str = "Aoede"
+    # Voice to voice: Gemini Live hears the patient and speaks, while the call engine still decides every line
+    # (app/services/live_voice.py). On for the browser phone whenever GEMINI_API_KEY is set; VOICE_MODE=pipeline
+    # goes back to speech-to-text, then the LLM, then text-to-speech. gemini-4-live-translate is NOT usable here:
+    # it only translates speech and takes no prompt or tools.
+    voice_mode: str = "live"
+    gemini_live_model: str = "gemini-4-live"
+    gemini_live_voice: str = "Aoede"          # warm female voice: Anvaya says "bata rahi hoon"
+    live_start_sensitivity: str = "high"      # high: a soft, weak voice still counts as speech
+    live_end_silence_ms: int = 1100           # pause that ends her turn; elders pause mid-sentence
+    live_silence_s: float = 9.0               # nothing said for this long after Anvaya spoke = "silence"
+    live_wait_s: float = 40.0                 # after "ruko ek minute": how long to wait before checking in
     openai_api_key: str | None = None
     openai_model: str = "gpt-5.4-nano"             # cheapest that classified our Hindi answers correctly
     openai_escalation_model: str = "gpt-5.4-mini"  # asked when nano is unsure (fast; Gemini is often overloaded)

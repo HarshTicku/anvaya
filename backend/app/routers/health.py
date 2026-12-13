@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.config import settings
 from app.providers import llm, speech
+from app.services import live_voice
 
 router = APIRouter()
 
@@ -22,4 +23,6 @@ def providers():
             "whatsapp": settings.whatsapp_ready(),
             "public_url": settings.public_api_url or None,
             "signature_check": bool(settings.twilio_auth_token),
-            "twilio_fake": settings.twilio_fake}
+            "twilio_fake": settings.twilio_fake,
+            # browser phone talks to Gemini Live directly (voice to voice) instead of STT -> LLM -> TTS
+            "voice_live": live_voice.available(), "voice_live_model": settings.gemini_live_model}
