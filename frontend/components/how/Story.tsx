@@ -247,10 +247,10 @@ const SCRIPT = [
   "Namaste! Do minute baat karein?",
   "Metformin, safed gol goli, le li?",
   "Amlodipine, chhoti safed goli, le li?",
-  "Achha, chakkar aata hai. Kab se?",
+  "Kab se?",
   "Raat ko neend kaisi aayi?",
 ];
-const REPLY = "Achha, chakkar aata hai. Main aapke bete ko bata dungi. Kab se?";
+const REPLY = "Main aapke bete ko bata dungi. Kab se?";
 function Reply({ p }: { p: number }) {
   const at = p < 0.22 ? 2 : 3;
   const n = Math.round(seg(p, 0.45, 0.85) * REPLY.length);
@@ -286,7 +286,7 @@ function Reply({ p }: { p: number }) {
             {REPLY.slice(0, n)}<span className="opacity-0">{REPLY.slice(n)}</span>
           </div>
         </Appear>
-        <Appear show={p > 0.86} className="mt-2 pl-2 text-[14px] text-white/55">“I see. I&apos;ll tell your son. Since when?”</Appear>
+        <Appear show={p > 0.86} className="mt-2 pl-2 text-[14px] text-white/55">“I&apos;ll tell your son. Since when?”</Appear>
         <div className="mt-3 origin-left scale-125"><Waveform active={p > 0.45 && p < 0.88} bars={24} color="bg-white" className="!justify-start" /></div>
       </div>
     </div>

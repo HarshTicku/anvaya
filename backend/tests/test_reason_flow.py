@@ -84,7 +84,7 @@ def test_still_unclear_saves_their_words_and_tells_family_once(db, talk):
     miss_first(talk)
     talk(VAGUE, "bas aise hi")
     line = talk(VAGUE, "pata nahi")
-    assert "woh dekh lenge" in line and "le li?" in line          # moves on to the next medicine
+    assert line.startswith("Main aapke bete ko bata dungi.") and "le li?" in line          # moves on to the next medicine
     reason, note = reason_of(db, "Metformin")
     assert reason == "not_given" and "bas aise hi" in note and "pata nahi" in note
     [a] = alerts(db, "missed_reason")
@@ -101,7 +101,7 @@ def test_any_answer_without_a_cause_gets_the_follow_up(talk, reading):
 def test_refusal_is_not_argued_with_and_alerts_family(db, talk):
     miss_first(talk)
     line = talk(says("reason", reason="refused"), "mujhe nahi leni")
-    assert line.startswith("Theek hai ji. Main aapke bete ko bata dungi.")
+    assert line.startswith("Main aapke bete ko bata dungi.")
     assert reason_of(db, "Metformin")[0] == "refused"
     [a] = alerts(db, "missed_reason")
     assert a.priority == "high"
@@ -211,19 +211,14 @@ def test_demo_switch_asks_sleep_and_appetite_on_the_evening_call(talk, monkeypat
     assert "neend" in talk(TOOK)
 
 
-def test_goodbye_does_not_say_very_good_after_a_problem(talk):
-    miss_first(talk)
-    talk(FORGOT, "bhool gayi")
+@pytest.mark.parametrize("missed", [True, False])
+def test_the_goodbye_is_the_same_whatever_was_reported(talk, missed):
+    if missed:
+        miss_first(talk)
+        talk(FORGOT, "bhool gayi")
     for _ in range(8):
         line = talk(YES)
         if talk.turn.ended:
             break
-    assert talk.turn.ended and "Bahut achha" not in line and "phir baat karenge" in line
-
-
-def test_goodbye_still_says_very_good_when_all_is_well(talk):
-    for _ in range(8):
-        line = talk(YES)
-        if talk.turn.ended:
-            break
-    assert talk.turn.ended and "Bahut achha ji." in line
+    assert talk.turn.ended and line.endswith("Shaam 8 baje phir baat karenge. Apna khayal rakhiye. Namaste.")
+    assert "Bahut achha" not in line

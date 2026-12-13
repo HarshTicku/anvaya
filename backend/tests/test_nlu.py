@@ -97,7 +97,7 @@ def test_red_flags_always_added_even_if_model_misses_them(models):
 
 def test_prompt_asks_for_side_remarks_on_every_step():
     p = nlu._prompt("haan le li, ghutne mein dard hai", CTX)
-    assert "extra:" in p and "ack:" in p
+    assert "extra:" in p and "ack:" not in p
 
 
 def test_llm_red_flags_without_evidence_are_dropped(models):

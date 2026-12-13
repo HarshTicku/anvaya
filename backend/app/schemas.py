@@ -24,14 +24,11 @@ class NLUCore(BaseModel):
     evidence: str | None = None  # patient's exact words for an emergency symptom (verified against the sentence)
     extra: str | None = None    # English note of anything said beyond answering the question
     extra_topic: Literal["symptom", "pain", "medicine", "sleep", "food", "mood", "health_other", "not_health"] | None = None
-    ack: str | None = None      # one short sentence reflecting what they said (free-text steps only)
-    ack_en: str | None = None
 
 
 class NLUResult(NLUCore):
     """NLUCore + English fields. During a call these stay empty; translate_later fills quotes afterwards."""
     translation_en: str | None = None
-    ack_en: str | None = None
     source: str | None = None  # "offline" when the keyword classifier answered because no LLM could
 
 

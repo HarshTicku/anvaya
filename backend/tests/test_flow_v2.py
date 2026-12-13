@@ -1,4 +1,4 @@
-"""Shorter, more human call: no end-of-call read-back, pills always described, side remarks noted + acknowledged."""
+"""Shorter, more human call: no end-of-call read-back, pills always described, side remarks noted."""
 import pytest
 
 from app import clock
@@ -32,7 +32,7 @@ def test_call_ends_after_last_question_without_read_back(db, kamla):
     t = e.handle("theek")
     assert t.ended and c.outcome == "completed"
     assert "Maine likha" not in t.line and "sahi hai" not in t.line.lower()
-    assert t.line.startswith("Bahut achha ji")
+    assert t.line.startswith("Subah 8 baje phir baat karenge.")
 
 
 def test_unclear_dose_reask_still_describes_the_pill(db, kamla):
@@ -57,15 +57,14 @@ def test_every_medicine_line_has_its_look():
                 assert "{look}" in text, f"{lang}.{key} names a medicine without describing it: {text}"
 
 
-def test_side_remark_is_noted_acknowledged_and_call_moves_on(db, kamla, monkeypatch):
+def test_side_remark_is_noted_and_call_moves_on(db, kamla, monkeypatch):
     c, e, _ = start(db, kamla)
     e.handle("haan bolo")
     monkeypatch.setattr(nlu, "classify", lambda text, ctx: NLUResult(
         intent="taken", status="taken", medicine_id=ctx.current_medicine_id, confidence=0.9,
-        symptoms=["knee_pain"], extra="Knee pain since yesterday.", translation_en="Yes, took it; my knee hurts since yesterday.",
-        ack="Achha, ghutne mein dard hai, samajh sakti hoon.", ack_en="I see, your knee hurts."))
+        symptoms=["knee_pain"], extra="Knee pain since yesterday.", translation_en="Yes, took it; my knee hurts since yesterday."))
     t = e.handle("haan le li, par kal se ghutne mein dard hai")
-    assert t.line.startswith("Achha, ghutne mein dard hai") and "neend" in t.line       # ack, then next question
+    assert t.line == "Main aapke bete ko bata dungi. Raat ko neend kaisi aayi?"      # no sympathy, next question
     m = db.query(Medicine).filter_by(patient_id=kamla.id, brand="Metformin").one()
     assert db.query(DoseEvent).filter_by(medicine_id=m.id, date=clock.now().date(), slot="evening").one().status == "taken"
     s = db.query(Symptom).filter_by(call_id=c.id, kind="concern").one()
@@ -132,25 +131,6 @@ def test_vague_bad_sleep_answer_gets_one_follow_up(db, kamla):
     assert "Kya hua" in t.line
 
 
-@pytest.mark.parametrize("answer,expect_in", [
-    ("neend nahi aayi raat bhar, bahut pareshaan rahi", "neend"),
-])
-def test_fallback_acknowledgement_is_specific_not_generic(db, kamla, monkeypatch, answer, expect_in):
-    c, e, _ = start(db, kamla)
-    e.handle("haan bolo"); e.handle("haan le li")
-    monkeypatch.setattr(nlu, "classify", lambda text, ctx: NLUResult(
-        intent="wellbeing", wellbeing_ok=False, confidence=0.9, symptoms=["poor_sleep"], ack=None))
-    t = e.handle(answer)
-    assert t.line.lower().startswith("achha, neend") and "Ji, samajh gayi" not in t.line
-
-
-def test_forgot_reason_gets_a_specific_acknowledgement(db, kamla):
-    c, e, _ = start(db, kamla, slot="morning")
-    e.handle("haan bolo"); e.handle("haan le li"); e.handle("nahi li")
-    t = e.handle("bhool gayi")
-    assert "bhool" in t.line.lower() and "Thyroxine" in t.line
-
-
 def test_live_understanding_does_not_ask_for_translations():
     from app.engine import nlu as n
     from app.schemas import NLUContext
@@ -182,7 +162,7 @@ def test_extra_marked_not_health_is_ignored(db, kamla, monkeypatch):
     e.handle("haan bolo")
     monkeypatch.setattr(nlu, "classify", lambda text, ctx: NLUResult(
         intent="taken", status="taken", medicine_id=ctx.current_medicine_id, confidence=0.9,
-        extra="grandson will come next week", extra_topic="not_health", ack="Achha, pota aa raha hai."))
+        extra="grandson will come next week", extra_topic="not_health"))
     t = e.handle("haan le li, aur pota bhi aa raha hai")
     assert t.line.startswith("Raat ko neend") and db.query(Alert).filter_by(call_id=c.id).count() == 0
 

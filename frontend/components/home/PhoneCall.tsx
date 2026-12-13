@@ -16,7 +16,7 @@ const CALL: Line[] = [
   { who: "patient", text: "Haan le li.", en: "Yes, took it." },
   { who: "anvaya", text: "Amlodipine, chhoti safed goli, le li?", en: "Amlodipine, the small white one — taken?" },
   { who: "patient", text: "Nahi li… chakkar aata hai isse.", en: "No… it makes me dizzy." },
-  { who: "anvaya", text: "Achha, chakkar aata hai. Main aapke bete ko bata dungi. Kab se?", en: "I see. I'll tell your son. Since when?" },
+  { who: "anvaya", text: "Main aapke bete ko bata dungi. Kab se?", en: "I'll tell your son. Since when?" },
 ];
 const STEP_MS = 2600;
 

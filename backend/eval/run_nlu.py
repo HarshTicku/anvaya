@@ -45,7 +45,7 @@ PAID = {"openai", "gemini"}
 EMERGENCY = nlu.EMERGENCY
 STATUS_OF = {"taken": "taken", "not_taken": "missed", "pending": "pending", "partial": "partial", "unclear": "unclear"}
 STEP_KEY = {"dose": "ask_dose", "reason": "ask_reason", "since": "ask_since",
-            "concern": "anything_else_q"}
+            "concern": "anything_else"}
 
 
 def load_patients():

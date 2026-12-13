@@ -177,7 +177,7 @@ def _sample_transcript(p, slot, side_effect: bool, outcome: str) -> list[dict]:
         if side_effect:
             t += [("anvaya", "Amlodipine, chhoti peeli goli, le li?", "Amlodipine, small yellow tablet, taken?"),
                   ("patient", "Nahi li", "No"),
-                  ("anvaya", "Koi baat nahi. Kyun reh gayi?", "That's okay. Why was it missed?"),
+                  ("anvaya", "Kyun reh gayi?", "Why was it missed?"),
                   ("patient", "Chakkar aata hai isse", "It makes me dizzy")]
         else:
             t += [("anvaya", "Metformin, safed gol goli, le li?", "Metformin, white round tablet, taken?"),

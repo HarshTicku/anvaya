@@ -15,7 +15,6 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from app import clock
 from app.config import settings
-from app.engine.ack import safe_ack
 from app.engine import keywords as kw
 from app.engine import nlu
 from app.engine import templates as T
@@ -106,7 +105,7 @@ class CallEngine:
 
     def _note_extra(self, text: str, r: NLUResult, cur: dict) -> None:
         """Something said beyond the question (knee pain, a worry, news): save it for the family and the
-        doctor report, acknowledge it in one sentence, and let the call carry on."""
+        doctor report, say the family will be told, and let the call carry on."""
         if cur["step"] in FREE_TEXT_STEPS:
             return  # there, the remark IS the answer and its handler records it
         syms = [s for s in r.symptoms if s not in RED_FLAG_NAMES]
@@ -116,7 +115,7 @@ class CallEngine:
         note = r.extra or r.translation_en or text
         self._symptom(syms[0] if syms else "note", "concern", text, note)
         self._alert("normal", "concern", f"Patient mentioned: \"{note}\"")
-        self._ack(r, fallback="extra_noted")
+        self._say("extra_noted")
 
     def _pill(self, med_id) -> dict:
         m = self._med(med_id)
@@ -221,8 +220,6 @@ class CallEngine:
             m.stock = 0  # they just told us: keep the dashboard forecast right
             self._say("ran_out_ok")
             return self._next()
-        named = not repeat and f"ack_{reason}" in T.LINES["hi"]
-        self._ack(r, fallback=f"ack_{reason}" if named else "noted")
         return self._next()
 
     def _on_since(self, text, r: NLUResult):
@@ -243,7 +240,6 @@ class CallEngine:
         if r.wellbeing_ok is not False and other:
             # "Theek, par aaj pet mein dard hai": fine overall, but a symptom is still worth noting
             self._symptom(other[0], "wellbeing", text, r.translation_en)
-            self._ack(r, fallback="noted")
             return self._next()
         if r.wellbeing_ok is False:
             name = next((s for s in r.symptoms if s not in RED_FLAG_NAMES), None) or default_name
@@ -251,13 +247,11 @@ class CallEngine:
             if len(text.split()) <= VAGUE_WORDS:
                 # "kharab thi": one gentle follow-up. A detailed answer is never asked again.
                 self.state["queue"].insert(0, {"step": "wellbeing_followup", "med": None})
-            self._ack(r, fallback=f"ack_{default_name}")
         return self._next()
 
     def _on_wellbeing_followup(self, text, r: NLUResult):
         if r.intent != "no":
             self._symptom(r.symptoms[0] if r.symptoms else "wellbeing_note", "wellbeing", text, r.translation_en)
-        self._ack(r)
         return self._next()
 
     def _on_greeting_inbound(self, text, r: NLUResult):
@@ -277,8 +271,6 @@ class CallEngine:
         self._symptom(name, "concern", text, r.translation_en)
         self._alert("normal", "concern", f"Patient called Anvaya: \"{r.translation_en or text}\"")
         self.state["cur"] = {"step": "anything_else", "med": None}
-        if self._ack(r, fallback=None):
-            return self._emit("anything_else_q")   # her own acknowledgement replaces "Likh liya."
         return self._ask()
 
     # ------------------------------------------------------------------ cross-cutting
@@ -403,18 +395,11 @@ class CallEngine:
                         f"{m.brand}: {m.stock} tablets left (~{f['days_left']} days). Please arrange a refill.")
 
     def _close(self) -> TurnOut:
-        key = "close_next_plain" if self._had_problem() else "close_next"   # no "very good" after bad news
         self._alert_low_stock()
         nxt = "evening" if self.call.slot == "morning" else "morning"
         hhmm = (self.patient.call_times or {}).get(nxt, "08:00" if nxt == "morning" else "20:00")
         words, words_en = T.close_time_words(self.lang, nxt, hhmm)
-        return self._end(key, outcome="completed", next_time=words, next_time_en=words_en)
-
-    def _had_problem(self) -> bool:
-        """Did this call turn up anything wrong: a missed or unclear medicine, a symptom, a concern?"""
-        mine = {"call_id": self.call.id}
-        return bool(self.db.query(Symptom).filter_by(**mine).first() or self.db.query(Alert).filter_by(**mine).first()
-                    or self.db.query(DoseEvent).filter_by(**mine).filter(DoseEvent.status != "taken").first())
+        return self._end("close_next", outcome="completed", next_time=words, next_time_en=words_en)
 
     def _ask(self) -> TurnOut:
         cur = self.state["cur"]
@@ -440,16 +425,6 @@ class CallEngine:
                "wellbeing_appetite": "ask_appetite", "wellbeing_followup": "wellbeing_followup",
                "anything_else": "anything_else"}[step]
         return self._emit(key)
-
-    def _ack(self, r: NLUResult, fallback: str | None = "noted") -> bool:
-        """Say the LLM's reflective acknowledgement if it passes the safety guard, else a fixed line."""
-        text = safe_ack(r.ack, self.lang, [m.brand for m in self.patient.medicines])
-        if text:
-            self._prefix.append((text, r.ack_en or r.translation_en or text))
-            return True
-        if fallback:
-            self._say(fallback)
-        return False
 
     TELLS_FAMILY = {"extra_noted", "unclear_saved", "ran_out_ok", "refused_ok"}
 

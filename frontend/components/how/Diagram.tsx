@@ -81,7 +81,7 @@ const PATH_TEXT: Record<string, string> = {
   engine: "Amlodipine → missed. Next question: “Kab se?”",
   db: "Dose, reason and her words are saved.",
   notify: "Rohan gets a WhatsApp: Amlodipine missed — dizziness.",
-  tts: "Anvaya asks, in Hindi: “Achha, chakkar aata hai. Kab se?”",
+  tts: "Anvaya asks, in Hindi: “Kab se?”",
 };
 
 function StepCard({ data: s }: NodeProps<StepNode>) {
