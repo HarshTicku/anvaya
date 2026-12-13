@@ -8,6 +8,7 @@ import {
   type Ack, type Patient, type Turn,
 } from "@/lib/api";
 import { VoiceIO } from "@/lib/audio";
+import { LiveVoiceCall, type LiveMsg, type LiveStart } from "@/lib/liveVoice";
 import { browserSttAvailable, recognizeOnce } from "@/lib/browserSpeech";
 import Icon from "@/components/Icon";
 import { Logo } from "@/components/Sidebar";
@@ -40,10 +41,19 @@ export default function CallPage({ params }: { params: { id: string } }) {
   const callId = useRef<number | null>(null);
   const serverStt = useRef(true);
   const log = useRef<HTMLDivElement>(null); // the transcript box
+  // Voice to voice (Gemini Live): on whenever the backend reports it; otherwise the STT -> LLM -> TTS loop below.
+  const liveMode = useRef(false);
+  const liveCall = useRef<LiveVoiceCall | null>(null);
+  const [liveModel, setLiveModel] = useState<string | null>(null);
+  const [hearing, setHearing] = useState("");
 
   useEffect(() => {
     getPatient(pid).then(setPatient).catch(() => setError("Patient not found"));
-    getProviders().then((p) => { serverStt.current = p.stt.length > 0; }).catch(() => {});
+    getProviders().then((p) => {
+      serverStt.current = p.stt.length > 0;
+      liveMode.current = !!p.voice_live;
+      setLiveModel(p.voice_live ? p.voice_live_model || "gemini-live" : null);
+    }).catch(() => {});
   }, [pid]);
 
   // Poll for an incoming (caregiver-triggered or scheduled) call while idle.
@@ -57,7 +67,7 @@ export default function CallPage({ params }: { params: { id: string } }) {
 
   // Scroll the transcript box only (scrollIntoView would also scroll the page and hide Anvaya's question).
   useEffect(() => { const el = log.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }, [lines]);
-  useEffect(() => () => { active.current = false; voice.current?.close(); }, []);
+  useEffect(() => () => { active.current = false; voice.current?.close(); liveCall.current?.close(); }, []);
 
   const ensureVoice = async () => {
     if (!voice.current) {
@@ -160,7 +170,64 @@ export default function CallPage({ params }: { params: { id: string } }) {
     }
   }, []);
 
-  const begin = async (fn: () => Promise<{ call_id: number; turn: Turn }>) => {
+  const beginLive = async (start: LiveStart) => {
+    setError(null);
+    setLines([]);
+    setHearing("");
+    setCurrent(null);
+    setPhase("connecting");
+    const lc = new LiveVoiceCall((m: LiveMsg) => {
+      if (liveCall.current !== lc) return;
+      switch (m.type) {
+        case "call":
+          callId.current = m.call_id;
+          setPhase("in_call");
+          setMode("thinking");
+          break;
+        case "line":
+          if (m.speaker === "patient") setHearing("");
+          else setCurrent({ line: m.text, line_en: m.text_en || "" } as Turn);
+          setLines((l) => [...l, { speaker: m.speaker, text: m.text, text_en: m.text_en, provider: m.provider }]);
+          break;
+        case "state":
+          setMode(m.mode);
+          break;
+        case "hearing":
+          setHearing(m.text);
+          break;
+        case "interrupted":
+          setMode("listening");
+          break;
+        case "ended":
+        case "closed": {
+          // let her hear the goodbye to the end before the screen changes
+          setTimeout(() => { if (liveCall.current === lc) { lc.close(); liveCall.current = null; setPhase("ended"); } },
+            lc.pendingMs() + 300);
+          break;
+        }
+        case "error":
+          setError(m.error === "gemini_live_failed"
+            ? `Gemini Live couldn't connect${m.detail ? `: ${m.detail}` : ""}. Check GEMINI_API_KEY in .env.`
+            : "Couldn't connect the call.");
+          lc.close();
+          liveCall.current = null;
+          setPhase((ph) => (ph === "connecting" ? "idle" : "ended"));
+          break;
+      }
+    }, setLevel);
+    liveCall.current = lc;
+    try {
+      await lc.start(start);
+    } catch {
+      lc.close();
+      liveCall.current = null;
+      setError("Microphone permission is needed for the call.");
+      setPhase("idle");
+    }
+  };
+
+  const begin = async (fn: () => Promise<{ call_id: number; turn: Turn }>, live?: LiveStart) => {
+    if (live && liveMode.current) return beginLive(live);
     setError(null);
     setLines([]);
     setPhase("connecting");
@@ -185,6 +252,12 @@ export default function CallPage({ params }: { params: { id: string } }) {
   };
 
   const hangUp = async () => {
+    if (liveCall.current) {
+      liveCall.current.hangUp();
+      liveCall.current = null;
+      setPhase("ended");
+      return;
+    }
     active.current = false;
     gen.current += 1;
     voice.current?.stopPlayback();
@@ -216,7 +289,10 @@ export default function CallPage({ params }: { params: { id: string } }) {
             <span className="hidden text-white/40 sm:inline">· {patient.city} · {LANG_NAME[lang]}</span>
           </span>
         ) : <span />}
-        <span className="justify-self-end text-[12px] text-white/35">{phase === "in_call" ? <span className="flex items-center gap-1.5"><span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />On call</span> : ""}</span>
+        <span className="flex items-center gap-2 justify-self-end text-[12px] text-white/35">
+          {liveModel && <span title="Voice to voice: Gemini hears and speaks, Anvaya's engine picks every line" className="rounded-full bg-brand/15 px-2.5 py-0.5 font-semibold text-brand ring-1 ring-brand/25">{liveModel}</span>}
+          {phase === "in_call" ? <span className="flex items-center gap-1.5"><span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />On call</span> : ""}
+        </span>
       </header>
 
       <AnimatePresence>
@@ -240,7 +316,7 @@ export default function CallPage({ params }: { params: { id: string } }) {
               {current.line_en && current.line_en !== current.line && <div className="mt-2 text-[17px] text-white/45">{current.line_en}</div>}
             </motion.div>
           )}
-          <button onClick={() => begin(() => startCall(pid, "inbound"))}
+          <button onClick={() => begin(() => startCall(pid, "inbound"), { patientId: pid, direction: "inbound" })}
             className="group flex flex-col items-center gap-6 rounded-full outline-none focus-visible:ring-4 focus-visible:ring-brand/40">
             <span className="transition-transform duration-300 group-hover:scale-105 group-active:scale-95">
               <Orb state="idle" size={190}><Icon name="phone" size={64} strokeWidth={1.5} /></Orb>
@@ -277,7 +353,7 @@ export default function CallPage({ params }: { params: { id: string } }) {
               </span>
               <span className="text-[22px] font-semibold text-white/80">Decline</span>
             </button>
-            <button onClick={() => { const id = incoming.id; setIncoming(null); begin(() => acceptCall(id)); }}
+            <button onClick={() => { const id = incoming.id; setIncoming(null); begin(() => acceptCall(id), { callId: id }); }}
               className="group flex flex-col items-center gap-3 rounded-full outline-none focus-visible:ring-4 focus-visible:ring-brand/40">
               <span className="relative grid h-24 w-24 place-items-center rounded-full bg-brand text-ink shadow-glow transition-transform group-hover:scale-105 group-active:scale-95">
                 <span aria-hidden className="absolute inset-0 animate-ping2 rounded-full bg-brand/40" />
@@ -335,7 +411,10 @@ export default function CallPage({ params }: { params: { id: string } }) {
                   {l.speaker === "patient" && <Image src="/3d/old_woman.png" alt="" width={28} height={28} className="shrink-0" />}
                 </motion.div>
               ))}
-              {lines.length === 0 && <div className="py-1.5 text-center text-[15px] text-white/35">What you and Anvaya say will appear here.</div>}
+              {hearing && (
+                <div className="flex justify-end"><span className="max-w-[80%] rounded-[20px] rounded-br-md bg-brand/25 px-4 py-2 text-[16px] italic text-white/80">{hearing}…</span></div>
+              )}
+              {lines.length === 0 && !hearing && <div className="py-1.5 text-center text-[15px] text-white/35">What you and Anvaya say will appear here.</div>}
             </div>
           </div>
 

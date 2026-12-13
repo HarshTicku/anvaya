@@ -31,7 +31,7 @@ export type CallRow = {
   transcript: { speaker: string; text: string; text_en: string | null }[];
 };
 export type TimelineDay = { date: string; symptoms: { name: string; kind: string; quote: string | null; quote_en: string | null }[]; doses: Record<string, number> };
-export type Providers = { stt: string[]; tts: string; nlu: string };
+export type Providers = { stt: string[]; tts: string; nlu: string; voice_live?: boolean; voice_live_model?: string };
 
 async function j<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(API + path, { cache: "no-store", ...init });
