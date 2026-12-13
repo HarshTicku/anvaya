@@ -49,7 +49,7 @@ def test_short_haan_is_an_utterance():
 
 def test_pause_under_end_ms_is_one_utterance():
     lst, sc = make()
-    ev = run(lst, sc, [(400, True, 0.6), (1000, False, 0.0), (400, True, 0.6), (1500, False, 0.0)])
+    ev = run(lst, sc, [(400, True, 0.6), (700, False, 0.0), (400, True, 0.6), (1500, False, 0.0)])
     assert [type(e) for e in ev] == [Utterance]
     assert ev[0].ms >= 800
 
