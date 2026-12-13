@@ -75,7 +75,7 @@ def _tts_url(text: str, lang: str, private: bool = False) -> str | None:
     b64, provider = speech.tts(text, lang)
     if not b64 or not provider:
         return None
-    key = hashlib.sha1(f"{provider}|{lang}|{text}".encode()).hexdigest()  # same formula as speech.tts
+    key = speech.cache_key(provider, lang, text)
     if private:
         # unguessable copy: the public URL must not reveal the symptom to anyone who can guess the text
         key = hashlib.sha1(f"{key}{secrets.token_hex(16)}".encode()).hexdigest()

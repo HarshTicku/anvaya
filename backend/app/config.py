@@ -8,10 +8,13 @@ class Settings(BaseSettings):
     sarvam_api_key: str | None = None
     sarvam_stt_model: str = "saaras:v3"
     sarvam_tts_model: str = "bulbul:v3"
+    sarvam_tts_voice: str = "priya"      # female voices: Anvaya says "bata rahi hoon"
+    sarvam_tts_voice_ta: str = "kavitha"  # Tamil
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-3.1-flash-lite"
     gemini_fallback_models: list[str] = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]  # cheapest tier only
-    gemini_tts_model: str = ""  # empty = browser voice (no TTS model on current AI Studio keys)
+    gemini_tts_model: str = "gemini-3.1-flash-tts-preview"  # empty = skip Gemini for the voice
+    gemini_tts_voice: str = "Aoede"
     openai_api_key: str | None = None
     openai_model: str = "gpt-5.4-nano"             # cheapest that classified our Hindi answers correctly
     openai_escalation_model: str = "gpt-5.4-mini"  # asked when nano is unsure (fast; Gemini is often overloaded)
@@ -19,14 +22,14 @@ class Settings(BaseSettings):
     nlu_timeout_s: float = 4.0                     # per model call; a slow spike moves on to the next model
     openai_stt_model: str = "gpt-4o-transcribe"    # cheapest that got misheard Hindi right (with question context)
     openai_tts_model: str = "gpt-4o-mini-tts"
-    openai_tts_voice: str = "coral"
+    openai_tts_voice: str = "marin"
     # Which providers to use, tried in order (comma-separated). Switch providers by editing .env only.
     # Names: sarvam, openai, gemini (and ollama for LLM). A provider without its API key is skipped.
     # Defaults = best per task from real Hindi calls. STT: Sarvam returns nothing on silence/noise and keeps Roman
     # script; OpenAI transcription invents answers from any prompt context ("Haan, le li" on silence), so it is
-    # only a fallback. Voice: Sarvam's Indian voices. Understanding: OpenAI nano, Gemini as fallback.
+    # only a fallback; Gemini is last (it made up a whole answer from silence). Voice: Sarvam, Gemini, then OpenAI. Understanding: OpenAI nano, Gemini as fallback.
     stt_providers: str = "sarvam,openai,gemini"
-    tts_providers: str = "sarvam,openai,gemini"
+    tts_providers: str = "sarvam,gemini,openai"
     llm_providers: str = "openai,gemini"
     # Local LLM through Ollama (no internet, no bill). Used only when "ollama" is in LLM_PROVIDERS and the server
     # answers. On the API container use http://host.docker.internal:11434.

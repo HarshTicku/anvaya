@@ -5,7 +5,7 @@ os.environ["SARVAM_API_KEY"] = ""
 os.environ["OPENAI_API_KEY"] = ""
 # tests must not depend on the developer's .env provider switch: pin the defaults
 os.environ["STT_PROVIDERS"] = "sarvam,openai,gemini"
-os.environ["TTS_PROVIDERS"] = "sarvam,openai,gemini"
+os.environ["TTS_PROVIDERS"] = "sarvam,gemini,openai"
 os.environ["LLM_PROVIDERS"] = "openai,gemini"
 # tests must never see real Twilio settings or phone numbers from .env (they would place real calls / WhatsApps)
 for _k in ("TWILIO_ACCOUNT_SID", "TWILIO_API_KEY_SID", "TWILIO_API_KEY_SECRET", "TWILIO_AUTH_TOKEN",

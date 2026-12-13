@@ -1,10 +1,12 @@
 """Google Gemini: answer understanding (strict JSON), translation, TTS, fallback STT."""
+import base64
 import io
 import json
 import time
 import logging
 import wave
 
+import httpx
 from pydantic import BaseModel
 
 from app.config import settings
@@ -12,6 +14,7 @@ from app.providers import ProviderError
 
 log = logging.getLogger("anvaya.gemini")
 _client = None
+BASE = "https://generativelanguage.googleapis.com/v1beta"
 
 LANG_NAMES = {"hi": "Hindi", "ta": "Tamil", "mr": "Marathi", "en": "English"}
 
@@ -100,31 +103,31 @@ def transcribe(wav: bytes, language: str, hints: list[str], **_) -> str:
         raise ProviderError(str(e)) from e
 
 
+def voice_id(language: str) -> str:
+    return f"{settings.gemini_tts_model}/{settings.gemini_tts_voice}"
+
+
 def tts(text: str, language: str) -> bytes:
-    """Returns WAV bytes."""
+    """Returns WAV bytes. Plain REST: google-genai's speech request is rejected by the API (400)."""
     if not tts_available():
         raise ProviderError("gemini tts unavailable")
+    # A short style note: asking for slow or unhurried speech made the audio two to three times too long.
+    prompt = (f"Say this in {LANG_NAMES.get(language, 'Hindi')}, warmly and respectfully, at a normal conversational "
+              f"pace, like a young Indian woman chatting with an elderly relative on the phone:\n{text}")
+    voice = {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": settings.gemini_tts_voice}}}
     try:
-        client, types, http = _get_client(20.0)
-        prompt = (f"Speak this in {LANG_NAMES.get(language, 'Hindi')} in a warm, gentle, clear voice, slightly slow, "
-                  f"for an elderly listener on the phone:\n{text}")
-        resp = client.models.generate_content(
-            model=settings.gemini_tts_model, contents=prompt,
-            config=types.GenerateContentConfig(
-                response_modalities=["AUDIO"], http_options=http,
-                speech_config=types.SpeechConfig(voice_config=types.VoiceConfig(
-                    prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name="Kore"))),
-            ),
-        )
-        part = resp.candidates[0].content.parts[0].inline_data
-        pcm, mime = part.data, part.mime_type or ""
-        rate = 24000
-        if "rate=" in mime:
-            rate = int(mime.split("rate=")[1].split(";")[0])
-        return pcm_to_wav(pcm, rate)
-    except Exception as e:  # noqa: BLE001
-        log.warning("gemini tts failed: %s", e)
-        raise ProviderError(str(e)) from e
+        r = httpx.post(f"{BASE}/models/{settings.gemini_tts_model}:generateContent",
+                       headers={"x-goog-api-key": settings.gemini_api_key}, timeout=20,
+                       json={"contents": [{"parts": [{"text": prompt}]}],
+                             "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": voice}})
+        if r.status_code != 200:
+            raise ProviderError(f"gemini tts {r.status_code}: {r.text[:200]}")
+        part = r.json()["candidates"][0]["content"]["parts"][0]["inlineData"]
+        mime = part.get("mimeType", "")
+        rate = int(mime.split("rate=")[1].split(";")[0]) if "rate=" in mime else 24000
+        return pcm_to_wav(base64.b64decode(part["data"]), rate)
+    except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
+        raise ProviderError(f"gemini tts: {e}") from e
 
 
 def pcm_to_wav(pcm: bytes, rate: int = 24000) -> bytes:

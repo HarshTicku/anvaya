@@ -41,6 +41,12 @@ def stt(wav: bytes, language: str, hints: list[str], conversation=None, call_id=
     raise ProviderError("no_server_stt")
 
 
+def cache_key(name: str, language: str, text: str, fmt: str = "wav") -> str:
+    """Name of the saved recording: a new voice or model gets a new one, so the old voice is never replayed."""
+    suffix = "" if fmt == "wav" else f"|{fmt}"
+    return hashlib.sha1(f"{name}|{MODULES[name].voice_id(language)}|{language}|{text}{suffix}".encode()).hexdigest()
+
+
 def tts(text: str, language: str, fmt: str = "wav") -> tuple[str | None, str | None]:
     """fmt "wav" -> base64 WAV; "ulaw8k" -> base64 raw 8 kHz mu-law (phone). Cached per format."""
     if fmt not in ("wav", "ulaw8k"):
@@ -50,8 +56,7 @@ def tts(text: str, language: str, fmt: str = "wav") -> tuple[str | None, str | N
     for name in _order(settings.tts_providers):
         if not _tts_ok(name):
             continue
-        suffix = "" if fmt == "wav" else f"|{fmt}"
-        key = hashlib.sha1(f"{name}|{language}|{text}{suffix}".encode()).hexdigest()
+        key = cache_key(name, language, text, fmt)
         path = os.path.join(settings.audio_dir, "tts", f"{key}.{'wav' if fmt == 'wav' else 'ulaw'}")
         try:
             if os.path.exists(path):
