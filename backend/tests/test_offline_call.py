@@ -31,7 +31,7 @@ def no_llm(request, monkeypatch):
 def test_whole_hindi_call_without_any_llm(db, kamla, no_llm):
     call = new_call(db, kamla)
     turns = run(db, call, ["haan bolo", "haan le li", "nahi li", "chakkar aata hai isse", "do din se",
-                           "haan le li", "theek", "theek", "chaar", "haan"])
+                           "haan le li", "theek", "theek"])
     assert turns[-1].ended and call.outcome == "completed"
     m = lambda b: db.query(Medicine).filter_by(patient_id=kamla.id, brand=b).one()
     assert event(db, m("Metformin")).status == "taken"

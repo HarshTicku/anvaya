@@ -210,7 +210,8 @@ class PhoneSession:
 
     def set_pause(self, turn) -> None:
         """How much quiet ends the answer to this question. LISTEN_END_MS shifts all of them when tuning."""
-        self.listener.end_ms = turn.pause_ms + settings.listen_end_ms - 1500
+        tuning = settings.listen_end_ms - type(settings).model_fields["listen_end_ms"].default
+        self.listener.end_ms = turn.pause_ms + tuning
 
     def start_turn(self, **kw) -> None:
         if kw.get("event") in ("silence", "noisy"):

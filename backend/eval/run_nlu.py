@@ -44,9 +44,8 @@ SETS = {"tuning": HERE / "nlu_cases.jsonl", "heldout": HERE / "nlu_heldout.jsonl
 PAID = {"openai", "gemini"}
 EMERGENCY = nlu.EMERGENCY
 STATUS_OF = {"taken": "taken", "not_taken": "missed", "pending": "pending", "partial": "partial", "unclear": "unclear"}
-STEP_KEY = {"dose": "ask_dose", "reason": "ask_reason", "number": "ask_stock", "since": "ask_since",
+STEP_KEY = {"dose": "ask_dose", "reason": "ask_reason", "since": "ask_since",
             "concern": "anything_else_q"}
-TEN = {"hi": "das", "ta": "பத்து", "mr": "daha", "en": "ten"}
 
 
 def load_patients():
@@ -72,8 +71,6 @@ def context(case: dict, patients) -> NLUContext:
         exp = case["exp"]
         if exp == "yes_no":
             q = T.line(lang, "greeting_outbound", honorific=p.honorific, slot_word=T.SLOT_WORD[lang]["morning"])[0]
-        elif exp == "confirm":
-            q = T.line(lang, "confirm_number", number_words=TEN[lang], number=10)[0]
         else:
             q = T.line(lang, STEP_KEY[exp], brand=cur.brand if cur else "", look=cur.look(lang) if cur else "",
                        look_en=cur.look_en if cur else "")[0]
@@ -132,6 +129,7 @@ def run(llm_names: str, model: str | None, allow_paid: bool, limit: int | None, 
     patients = load_patients()
     files = list(SETS.values()) if which == "all" else [SETS[which]]
     cases = [json.loads(line) for f in files for line in f.read_text().splitlines() if line.strip()]
+    cases = [c for c in cases if c["exp"] not in ("number", "confirm")]  # pill-count questions are no longer asked
     if only:
         cases = [c for c in cases if c["lang"] == only or c["exp"] == only or only in c.get("tags", [])]
     cases = cases[:limit] if limit else cases

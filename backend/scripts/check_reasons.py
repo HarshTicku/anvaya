@@ -54,7 +54,7 @@ def reading(lang: str, expect: str, key: str, text: str) -> str:
     given = r.reason if r.intent not in ("off_topic", "unclear", "dont_know") and r.confidence >= 0.6 else None
     given = None if given == "vague" else given
     if expect == "same_reason":
-        return given or r.intent
+        return r.intent if r.intent == "yes" and given in (None, "other") else given or r.intent
     return given or UNCLEAR
 
 

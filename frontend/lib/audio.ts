@@ -8,7 +8,7 @@ export type ListenResult = { kind: "speech"; wav: Blob; ms: number; score: numbe
 
 const FRAME_MS = 50;
 const START_MS = 150;        // speech must last this long to count
-const END_MS = 1500;         // default trailing quiet that ends a turn; each question sends its own (pause_ms)
+const END_MS = 1000;         // fallback trailing quiet that ends a turn; each question sends its own (pause_ms)
 const SILENCE_MS = 8000;     // nobody spoke
 const RESUME_MS = 300;       // talking again this long (confirmed speech) while Anvaya prepares = same sentence
 const MAX_UTTER_MS = 60000;  // a long answer is fine; only endless non-speech sound counts as a noisy room

@@ -103,9 +103,9 @@ Safety and failure handling built in:
 - **Noise**: browser noise suppression; a noisy room → "Thoda phone ke paas aaiye".
 - **"Baad mein"** → retry in 30 min. **"Abhi leta hoon"** → re-ask in 20 min. **Unanswered** → retry at +15 and +30 min; 3 misses → family alert.
 - Stock is decremented per dose taken; low stock alerts the family days ahead.
-- **Pill-count cross-check** (the self-report risk): when the patient gives a pill count, it is compared with the count
-  expected from the doses they reported as taken. A gap of more than 2 is recorded and the family is told ("either a
-  refill wasn't recorded, or some doses marked 'taken' were skipped"). Anvaya never questions the patient about it.
+- **Missed dose:** Anvaya asks why. A vague or unrelated answer gets one follow-up; a second missed medicine is asked
+  "same reason?". Sleep and appetite are asked on the morning call only (`WELLBEING_EVERY_CALL=true` asks every call).
+- **Refill alerts** come from the tracked pill count; the patient is never asked how many tablets are left.
 - **Patterns to watch** (dashboard and doctor report, last 14 days, plain rules, no LLM): a medicine repeatedly skipped
   because of a side effect, the same symptom on 3+ days in a week, a pill count that doesn't match, adherence falling
   week on week, unanswered calls, one time of day missed far more often, and answers Anvaya couldn't understand.

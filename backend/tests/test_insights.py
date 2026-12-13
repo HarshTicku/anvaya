@@ -40,39 +40,6 @@ def test_count_mismatch(expected, reported, result):
     assert stock.count_mismatch(expected, reported) == result
 
 
-# --- in the call ---------------------------------------------------------------------------------------
-STOCK_RUN = ["haan bolo", "haan le li", "haan le li", "haan le li", "theek", "theek"]
-
-
-def test_matching_count_is_recorded_without_alert(db, kamla):
-    call = new_call(db, kamla)
-    # Amlodipine: seeded stock 4, taken this morning -> 3 expected
-    run(db, call, STOCK_RUN + ["teen", "haan"])
-    c = db.query(StockCheck).filter_by(call_id=call.id).one()
-    assert (c.expected, c.reported) == (3, 3)
-    assert db.query(Alert).filter_by(call_id=call.id, type="pill_count").count() == 0
-    assert med(db, kamla, "Amlodipine").stock == 3
-
-
-def test_more_pills_left_than_reported_doses_explain_tells_family_only(db, kamla):
-    call = new_call(db, kamla)
-    turns = run(db, call, STOCK_RUN + ["das", "haan"])
-    c = db.query(StockCheck).filter_by(call_id=call.id).one()
-    assert (c.expected, c.reported) == (3, 10)
-    a = db.query(Alert).filter_by(call_id=call.id, type="pill_count").one()
-    assert a.priority == "normal" and "10 left, but 3 expected" in a.message
-    assert med(db, kamla, "Amlodipine").stock == 10                 # the spoken count wins
-    # Anvaya never questions the patient about it
-    assert not any("expected" in t.line or "kam" in t.line.split() for t in turns)
-
-
-def test_corrected_number_records_only_the_confirmed_count(db, kamla):
-    call = new_call(db, kamla)
-    run(db, call, STOCK_RUN + ["das", "nahi", "teen", "haan"])
-    checks = db.query(StockCheck).filter_by(call_id=call.id).all()
-    assert [(c.expected, c.reported) for c in checks] == [(3, 3)]
-
-
 # --- insights ------------------------------------------------------------------------------------------
 def test_seeded_kamla_insights(db, kamla):
     items = insights.build(db, kamla.id)
