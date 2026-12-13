@@ -4,7 +4,7 @@ from contextlib import contextmanager
 import pytest
 
 from app.engine import live_prompt
-from app.models import Alert, Call, DoseEvent, Medicine, Patient
+from app.models import Alert, Call, DoseEvent, Medicine, Patient, Symptom
 from app.schemas import NLUCore
 from app import clock
 from app.seed import seed
@@ -254,57 +254,85 @@ def test_bridge_runs_a_whole_call_to_a_red_flag(db, kamla, monkeypatch):
     assert call.outcome == "red_flag" and call.status == "completed"
 
 
-# ---------------------------------------------------------------- she called Anvaya: the call still covers her doses
+# ---------------------------------------------------------------- every call: medicines first, then follow-ups
 def called(kamla, slot="morning"):
     return LiveCall.begin(patient_id=kamla.id, direction="inbound", slot=slot)
 
 
-def test_the_real_test_call_now_moves_into_her_doses(db, kamla):
-    """Pet dard -> "dawa kha li aaj ki" used to get "I'm here for health and medicines" and a loop of "aur kuch?"."""
+def ids(db, kamla):
+    return {m.brand: m.id for m in db.query(Medicine).filter_by(patient_id=kamla.id)}
+
+
+@pytest.mark.followup
+def test_when_she_calls_anvaya_still_starts_with_her_medicines(db, kamla):
+    """The real test call: "kya baat hai?" -> "aur kuch?" -> "aur kuch?" never got to her medicines."""
     lc, first, _ = called(kamla)
-    assert "kya baat hai" in first.line
-    a = lc.submit(said("Pet dard ho raha hai.", "concern", symptoms=["stomach_pain"]))
-    assert "Aur kuch" in a.line
-    b = lc.submit(said("Dawa kha li aaj ki.", "taken", status="taken", extra_topic="medicine", confidence=0.85))
-    assert "Ek-ek karke dawai" in b.line and "Metformin" in b.line
+    assert first.line == ("Namaste Sharma ji, main Anvaya. Pehle aaj ki dawai pooch leti hoon, phir aapki baat sunti hoon. "
+                          "Metformin, safed gol goli, le li?")
 
 
-def test_medicine_talk_marked_off_topic_still_starts_the_check_in(db, kamla):
+@pytest.mark.followup
+def test_a_whole_call_she_started_medicines_follow_ups_then_her_concern(db, kamla):
     lc, _, _ = called(kamla)
-    sp = lc.submit(said("dawai ki baat hai", "off_topic", extra_topic="medicine"))
-    assert "sehat aur dawai ki baat ke liye" not in sp.line and "Metformin" in sp.line
+    i = ids(db, kamla)
+    lc.submit(said("haan le li", "taken", status="taken", medicine_id=i["Metformin"]))
+    lc.submit(said("haan", "taken", status="taken", medicine_id=i["Amlodipine"]))
+    fu = lc.submit(said("haan le li", "taken", status="taken", medicine_id=i["Thyroxine"]))
+    assert fu.line == "Kal aapne chakkar ki baat batayi thi. Ab kaisa hai?"      # her dizziness from yesterday
+    assert fu.ctx.expect == "followup"
+    sleep = lc.submit(said("abhi bhi aata hai", "wellbeing", wellbeing_ok=False, symptoms=["dizziness"]))
+    assert sleep.line.startswith("Achha, abhi bhi hai. Main aapke bete ko bata dungi.") and "neend" in sleep.line.lower()
+    assert db.query(Alert).filter(Alert.call_id == lc.call_id, Alert.message.like("Follow-up: dizziness%")).count() == 1
+    lc.submit(said("theek", "wellbeing", wellbeing_ok=True))
+    count = lc.submit(said("theek", "wellbeing", wellbeing_ok=True))
+    assert "Kitni goliyan bachi" in count.line                                  # Amlodipine is running low
+    lc.submit(said("das", "number", value=10))
+    anything = lc.submit(said("haan", "yes"))
+    assert anything.line.endswith("Aur kuch batana hai?")
+    more = lc.submit(said("pet dard ho raha hai", "concern", symptoms=["stomach_pain"]))
+    assert "Aur kuch batana hai?" in more.line
+    bye = lc.submit(said("nahi bas", "no"))
+    assert bye.ended and "bata dungi" in bye.line
 
 
-def test_nothing_more_to_say_covers_todays_doses_before_goodbye(db, kamla):
-    lc, _, _ = called(kamla)
-    lc.submit(said("ghutne mein dard hai", "concern", symptoms=["knee_pain"]))
-    sp = lc.submit(said("nahi, bas itna hi", "no"))
-    assert sp.line.startswith("Achha ji. Jaane se pehle") and "Metformin" in sp.line
-    ids = {m.brand: m.id for m in db.query(Medicine).filter_by(patient_id=kamla.id)}
-    lc.submit(said("haan le li", "taken", status="taken", medicine_id=ids["Metformin"]))
-    lc.submit(said("haan le li", "taken", status="taken", medicine_id=ids["Amlodipine"]))
-    count = lc.submit(said("haan le li", "taken", status="taken", medicine_id=ids["Thyroxine"]))
-    assert "Kitni goliyan bachi" in count.line   # Amlodipine is running low
-    assert "sahi hai na" in lc.submit(said("das", "number", value=10)).line
-    last = lc.submit(said("haan", "yes"))
-    assert last.ended and "bata dungi" in last.line   # she raised a concern: the family will hear it
-    assert today(db, db.get(Medicine, ids["Thyroxine"])).status == "taken"
+@pytest.mark.followup
+def test_follow_up_better_is_not_counted_again(db, kamla):
+    lc, _, _ = started(kamla)
+    i = ids(db, kamla)
+    lc.submit(said("haan", "yes"))
+    for b in ("Metformin", "Amlodipine", "Thyroxine"):
+        lc.submit(said("haan le li", "taken", status="taken", medicine_id=i[b]))
+    before = db.query(Symptom).filter_by(patient_id=kamla.id, name="dizziness").count()
+    nxt = lc.submit(said("ab theek hai", "wellbeing", wellbeing_ok=True))
+    assert nxt.line.startswith("Yeh sunke achha laga.") and "neend" in nxt.line.lower()
+    assert db.query(Symptom).filter_by(patient_id=kamla.id, name="dizziness").count() == before
 
 
-def test_doses_already_answered_today_are_not_asked_again(db, kamla):
-    lc, _, _ = called(kamla)
+@pytest.mark.followup
+def test_scheduled_call_asks_the_follow_up_after_the_doses(db, kamla):
+    lc, _, _ = started(kamla)
+    i = ids(db, kamla)
+    lc.submit(said("haan", "yes"))
+    lines = [lc.submit(said("haan le li", "taken", status="taken", medicine_id=i[b])).line
+             for b in ("Metformin", "Amlodipine", "Thyroxine")]
+    assert lines[-1] == "Kal aapne chakkar ki baat batayi thi. Ab kaisa hai?"
+
+
+@pytest.mark.followup
+def test_doses_already_answered_today_go_straight_to_her_concern(db, kamla):
     for m in db.query(Medicine).filter_by(patient_id=kamla.id):
         if "morning" in (m.times or []):
             db.add(DoseEvent(patient_id=kamla.id, medicine_id=m.id, date=clock.now().date(), slot="morning", status="taken"))
     db.commit()
-    lc.submit(said("ghutne mein dard hai", "concern"))
-    sp = lc.submit(said("nahi", "no"))
-    assert sp.ended and "bata dungi" in sp.line
+    lc, first, _ = called(kamla)
+    assert first.line == "Namaste Sharma ji, main Anvaya. Boliye, kya baat hai?"
+    sp = lc.submit(said("dawai ki baat hai", "off_topic", extra_topic="medicine"))
+    assert "sehat aur dawai ki baat ke liye" not in sp.line      # medicine talk is never "not health"
 
 
 def test_prompt_knows_the_apps_purpose_and_her_day(db, kamla):
     _, _, info = called(kamla)
     p = info["system_instruction"]
-    assert "WHAT ANVAYA IS FOR" in p and "SHE called Anvaya" in p
+    assert "WHAT ANVAYA IS FOR" in p and "for her medicines first" in p
     assert "Today so far" in p and "Metformin (morning)" in p
-    assert "seene mein jalan" in p
+    assert "seene mein jalan" in p and "Ab kaisa hai?" in p

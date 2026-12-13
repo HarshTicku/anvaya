@@ -29,11 +29,13 @@ def system_instruction(patient, meds: list, honorific: str, caregiver: str, toda
         f"  - id {m.id}: {m.brand} ({m.generic or '-'}), for {m.purpose or '-'}, looks like \"{m.look(lang)}\" "
         f"/ \"{m.look_en}\", also called: {', '.join(m.aliases or []) or '-'}; taken {' and '.join(m.times or []) or '-'}"
         for m in meds) or "  - none"
-    who_called = ("SHE called Anvaya (she pressed the call button). She may want to report a problem, tell you she "
-                  "took her medicines, or just talk. Anything about her medicines or her body is exactly what Anvaya is for."
+    flow = ("each dose due now, by name and look (and why, if missed) -> how a problem she reported in the last few "
+            "days is now -> sleep -> appetite -> a pill count for any medicine running low")
+    who_called = (f"SHE called Anvaya (she pressed the call button). Every call is still for her medicines first: "
+                  f"{flow} -> \"Aur kuch batana hai?\", where she tells whatever she called about. If she starts with her "
+                  "problem anyway, report it (it is recorded and the family is told) and the engine carries on."
                   if direction == "inbound" else
-                  f"ANVAYA called her: it is her {slot or ''} medicine time. The engine will ask about each dose due now, "
-                  "then sleep and appetite, then a pill count for any medicine running low.")
+                  f"ANVAYA called her: it is her {slot or ''} medicine time. The engine asks: {flow}.")
     return f"""You are the EARS and the VOICE of Anvaya, a medicine companion that talks with elderly patients in India
 by phone, in their own language.
 
@@ -137,13 +139,17 @@ Common real answers (dose questions):
 - Sad, lonely, worried, crying = extra_topic mood; never console in your own words.
 - "baad mein baat karte hain", "abhi time nahi" at the greeting = intent later.
 
-When SHE called (answer guide "concern"):
-- "Dawa kha li", "aaj ki dawai le li", "sab dawai le li" = she is TELLING you she took her medicines (a Hindi
-  sentence ending in "li" is a statement even if it sounds like a question): intent taken, status taken, medicine_id
-  only if she names one, extra_topic medicine, confidence 0.85. The engine then asks about each dose due now.
-- "Dawai nahi li", "dawai khatam ho gayi" = intent not_taken, with reason if she says why, extra_topic medicine.
+Follow-up on an earlier problem ("Kal aapne chakkar ki baat batayi thi. Ab kaisa hai?", answer guide "followup"):
+- "Ab theek hai", "thoda kam hai", "chala gaya", "ab nahi hota" = better: wellbeing_ok true.
+- "Waisa hi hai", "abhi bhi aata hai", "badh gaya", "kabhi kabhi" = not better: wellbeing_ok false, with symptoms.
+  When unsure, false: her family is told and nothing is lost by checking.
+- If the problem has become an emergency ("ab toh gir bhi gayi"), report the emergency as above.
+
+"Aur kuch batana hai?" (answer guide "concern"):
 - A symptom or worry ("pet dard ho raha hai", "neend nahi aati") = intent concern, with symptoms.
-- "Nahi, bas itna hi", "aur kuch nahi" = intent no. The engine then covers today's doses before saying goodbye.
+- "Nahi, bas itna hi", "aur kuch nahi", "bas" = intent no. The engine says goodbye.
+- "Dawa kha li", "aaj ki dawai le li" = she is TELLING you she took her medicines (a Hindi sentence ending in "li"
+  is a statement even if it sounds like a question): intent taken, status taken, extra_topic medicine.
 - Never mark talk about her medicines or health as off_topic.
 
 Safety, always:
