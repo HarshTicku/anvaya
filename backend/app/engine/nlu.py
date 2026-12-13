@@ -4,7 +4,7 @@ import contextvars
 import logging
 import time
 from concurrent.futures import ThreadPoolExecutor
-from concurrent.futures import TimeoutError as FuturesTimeout
+from concurrent.futures import FIRST_COMPLETED, wait
 
 from pydantic import ValidationError
 
@@ -149,31 +149,43 @@ def _understand(text: str, ctx: NLUContext) -> NLUResult | None:
                 log.info("nlu: %s failed, trying next: %s", name, e)
                 return None
 
-        # The stronger OpenAI model is asked AT THE SAME TIME as nano (not after it): when nano is unsure its
-        # answer is then already on the way, saving a whole model round trip (~1.3 s) on exactly those turns.
-        # A confident nano answer is used at once; the other reply is simply ignored.
-        escalation = None
+        def understood(r: NLUResult | None) -> bool:
+            return r is not None and r.intent != "unclear" and r.confidence >= UNDERSTOOD
+
+        rest = attempts
         if len(attempts) > 1 and attempts[0][0] == attempts[1][0] == "openai":
-            pool = ThreadPoolExecutor(max_workers=1)
-            escalation = pool.submit(contextvars.copy_context().run, ask, *attempts[1])
+            # nano and the stronger OpenAI model are asked AT THE SAME TIME and the first confident answer wins
+            # (on Render the stronger one is often the faster). An unsure nano no longer costs a second round trip.
+            rest = attempts[2:]
+            pool = ThreadPoolExecutor(max_workers=2)
+            futs = [pool.submit(contextvars.copy_context().run, ask, *a) for a in attempts[:2]]
             pool.shutdown(wait=False)
-        for i, (name, model) in enumerate(attempts):
-            if i and time.monotonic() - started > settings.nlu_budget_s:
+            pending = set(futs)
+            while pending:
+                left = settings.nlu_budget_s - (time.monotonic() - started)
+                done, pending = wait(pending, timeout=max(0.1, left), return_when=FIRST_COMPLETED)
+                if not done:
+                    log.info("nlu: time budget spent waiting for the OpenAI models")
+                    rest = []
+                    break
+                for f in done:
+                    r = f.result()
+                    if r is not None and (best is None or r.confidence > best.confidence):
+                        best = r
+                if understood(best):
+                    break
+            if best is not None and not understood(best):
+                log.info("nlu: openai unsure (%s %.2f), asking next model", best.intent, best.confidence)
+        for name, model in ([] if understood(best) else rest):
+            if time.monotonic() - started > settings.nlu_budget_s:
                 log.info("nlu: time budget spent, not asking %s", name)
                 break
-            if i == 1 and escalation is not None:
-                try:
-                    r = escalation.result(timeout=max(0.1, settings.nlu_budget_s - (time.monotonic() - started)))
-                except FuturesTimeout:
-                    log.info("nlu: time budget spent waiting for %s", model)
-                    break
-            else:
-                r = ask(name, model)
+            r = ask(name, model)
             if r is None:
                 continue
             if best is None or r.confidence > best.confidence:
                 best = r
-            if r.intent != "unclear" and r.confidence >= UNDERSTOOD:
+            if understood(r):
                 break
             log.info("nlu: %s unsure (%s %.2f), asking next model", name, r.intent, r.confidence)
         if best is None:
