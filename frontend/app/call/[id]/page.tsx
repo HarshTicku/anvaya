@@ -41,7 +41,8 @@ export default function CallPage({ params }: { params: { id: string } }) {
   const callId = useRef<number | null>(null);
   const serverStt = useRef(true);
   const log = useRef<HTMLDivElement>(null); // the transcript box
-  // Voice to voice (Gemini Live): on whenever the backend reports it; otherwise the STT -> LLM -> TTS loop below.
+  // Voice to voice (Gemini Live) is a backup mode: used only when the backend has GEMINI_LIVE_API_KEY set and
+  // reports voice_live. Otherwise (the default) the STT -> LLM -> TTS loop below runs, unchanged.
   const liveMode = useRef(false);
   const liveCall = useRef<LiveVoiceCall | null>(null);
   const [liveModel, setLiveModel] = useState<string | null>(null);

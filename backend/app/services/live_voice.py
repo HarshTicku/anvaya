@@ -39,7 +39,8 @@ session_factory = SessionLocal  # injectable for tests
 
 
 def available() -> bool:
-    return settings.voice_mode == "live" and bool(settings.gemini_api_key)
+    """Voice to voice only when its own key is set; otherwise the default STT -> LLM -> TTS pipeline."""
+    return bool((settings.gemini_live_api_key or "").strip())
 
 
 @dataclass
@@ -460,7 +461,7 @@ async def serve(ws, *, patient_id: int | None, call_id: int | None, direction: s
         await ws.close()
         return
     await ws.send_text(json.dumps({"type": "call", "call_id": info["call_id"], "language": info["language"]}))
-    client = genai.Client(api_key=settings.gemini_api_key, http_options={"api_version": "v1beta"})
+    client = genai.Client(api_key=settings.gemini_live_api_key, http_options={"api_version": "v1beta"})
     bridge = None
     try:
         async with client.aio.live.connect(model=settings.gemini_live_model,

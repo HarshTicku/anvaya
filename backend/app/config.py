@@ -15,11 +15,12 @@ class Settings(BaseSettings):
     gemini_fallback_models: list[str] = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]  # cheapest tier only
     gemini_tts_model: str = "gemini-3.1-flash-tts-preview"  # empty = skip Gemini for the voice
     gemini_tts_voice: str = "Aoede"
-    # Voice to voice: Gemini Live hears the patient and speaks, while the call engine still decides every line
-    # (app/services/live_voice.py). On for the browser phone whenever GEMINI_API_KEY is set; VOICE_MODE=pipeline
-    # goes back to speech-to-text, then the LLM, then text-to-speech. gemini-4-live-translate is NOT usable here:
-    # it only translates speech and takes no prompt or tools.
-    voice_mode: str = "live"
+    # Voice to voice (backup mode): Gemini Live hears the patient and speaks, while the call engine still decides
+    # every line (app/services/live_voice.py). OFF by default: the browser phone uses speech-to-text, the LLM and
+    # text-to-speech. Set GEMINI_LIVE_API_KEY and it switches to voice to voice; remove it and it switches back.
+    # A key of its own, so a GEMINI_API_KEY kept for the default pipeline never turns this on by accident.
+    # gemini-4-live-translate is NOT usable here: it only translates speech and takes no prompt or tools.
+    gemini_live_api_key: str | None = None
     gemini_live_model: str = "gemini-4-live"
     gemini_live_voice: str = "Aoede"          # warm female voice: Anvaya says "bata rahi hoon"
     live_start_sensitivity: str = "high"      # high: a soft, weak voice still counts as speech

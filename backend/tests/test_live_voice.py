@@ -146,9 +146,22 @@ def test_two_silences_end_the_call_and_schedule_a_retry(db, kamla):
     assert b.ended
 
 
-def test_health_reports_live_mode_off_without_a_key(client):
+def test_default_is_the_pipeline_even_with_a_gemini_key_for_it(client, monkeypatch):
+    monkeypatch.setattr(live_voice.settings, "gemini_api_key", "pipeline-key")   # used by STT/LLM/TTS, not S2S
     p = client.get("/health/providers").json()
     assert p["voice_live"] is False and p["voice_live_model"] == "gemini-4-live"
+
+
+def test_its_own_key_switches_the_browser_phone_to_voice_to_voice(client, monkeypatch):
+    monkeypatch.setattr(live_voice.settings, "gemini_live_api_key", "live-key")
+    assert client.get("/health/providers").json()["voice_live"] is True
+    monkeypatch.setattr(live_voice.settings, "gemini_live_api_key", "  ")        # blank line in .env = off
+    assert client.get("/health/providers").json()["voice_live"] is False
+
+
+def test_without_the_key_the_socket_says_voice_live_off(client, kamla):
+    with client.websocket_connect(f"/voice-live?patient_id={kamla.id}", headers={"origin": "http://localhost:3000"}) as ws:
+        assert ws.receive_json() == {"type": "error", "error": "voice_live_off"}
 
 
 def test_only_the_apps_own_pages_may_open_a_session():

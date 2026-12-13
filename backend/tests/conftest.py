@@ -1,6 +1,7 @@
 import os
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 os.environ["GEMINI_API_KEY"] = ""
+os.environ["GEMINI_LIVE_API_KEY"] = ""   # tests run the default pipeline unless a test switches voice to voice on
 os.environ["SARVAM_API_KEY"] = ""
 os.environ["OPENAI_API_KEY"] = ""
 # tests must not depend on the developer's .env provider switch: pin the defaults
