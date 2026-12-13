@@ -101,7 +101,7 @@ export default function MedicineEditor({ patient, onClose }: { patient: Patient;
       className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-3 backdrop-blur-sm sm:p-6">
       <motion.div initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 26 }}
         role="dialog" aria-modal aria-label={`Schedule and medicines for ${patient.name}`}
-        className="flex max-h-full w-full max-w-[1040px] flex-col overflow-hidden rounded-[28px] bg-[#f3f5f0] shadow-2xl shadow-ink/20">
+        className="flex max-h-full w-full max-w-[1040px] flex-col overflow-hidden rounded-[28px] bg-panel shadow-2xl shadow-ink/20">
 
         {/* Header */}
         <header className="flex items-center gap-3 border-b border-zinc-200/60 bg-white px-5 py-3.5">
@@ -122,9 +122,9 @@ export default function MedicineEditor({ patient, onClose }: { patient: Patient;
         </header>
 
         {/* Body */}
-        <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 scroll-thin lg:grid-cols-[330px_minmax(0,1fr)] lg:overflow-hidden">
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-y-auto p-3 scroll-thin lg:grid-cols-[330px_minmax(0,1fr)] lg:content-normal lg:overflow-hidden">
           {/* Left: the patient */}
-          <div className="flex min-h-0 flex-col gap-3 scroll-thin lg:overflow-y-auto">
+          <div className="flex flex-col gap-3 scroll-thin lg:min-h-0 lg:overflow-y-auto">
             <Section icon="stethoscope" title="Health">
               <p className="mb-1 text-[11px] font-medium text-zinc-500">Conditions</p>
               <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-zinc-200 bg-white p-1.5 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand/25">
@@ -176,8 +176,8 @@ export default function MedicineEditor({ patient, onClose }: { patient: Patient;
           </div>
 
           {/* Right: medicines, then alert limits */}
-          <div className="flex min-h-0 flex-col gap-3">
-          <section className="flex min-h-0 flex-1 flex-col rounded-[22px] border border-white bg-white p-3.5 shadow-soft">
+          <div className="flex flex-col gap-3 lg:min-h-0">
+          <section className="flex flex-col rounded-[22px] lg:min-h-0 lg:flex-1 border border-white bg-white p-3.5 shadow-soft">
             <div className="mb-2.5 flex items-center gap-2">
               <img src="/3d/pill.png" alt="" className="h-6 w-6" />
               <h3 className="text-[13px] font-semibold">Medicines</h3>
@@ -187,21 +187,21 @@ export default function MedicineEditor({ patient, onClose }: { patient: Patient;
               </button>
             </div>
 
-            <div className="-mx-1 min-h-0 flex-1 space-y-2 overflow-y-auto px-1 pb-1 scroll-thin">
+            <div className="-mx-1 space-y-2 px-1 pb-1 scroll-thin lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
               <AnimatePresence initial={false}>
                 {meds.map((m, i) => {
                   const perDay = m.times?.length || 0;
                   const days = perDay ? Math.floor((m.stock ?? 0) / perDay) : null;
                   return (
                     <motion.div key={m.id ?? `new${i}`} layout initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 40 }}
-                      className="group rounded-2xl border border-zinc-200/80 bg-[#fbfcfa] p-2.5 transition-colors hover:border-brand-300 hover:bg-white">
-                      {/* Row 1: what it is */}
-                      <div className="flex items-center gap-2">
+                      className="group rounded-2xl border border-zinc-200/80 bg-panel-2 p-2.5 transition-colors hover:border-brand-300 hover:bg-white">
+                      {/* Row 1: what it is (on phones dose and purpose drop to their own line) */}
+                      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                         <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-50"><img src="/3d/pill.png" alt="" className="h-5 w-5" /></div>
                         <input aria-label="Name" value={m.brand || ""} onChange={(e) => upd(i, "brand", e.target.value)} placeholder="Medicine name"
-                          className="min-w-0 flex-1 rounded-lg bg-transparent px-1.5 py-1 text-[15px] font-bold tracking-tight text-ink placeholder:font-medium placeholder:text-zinc-300 hover:bg-zinc-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/25" />
-                        <Inline label="Dose" className="w-[118px]"><input className={bare} value={m.dose || ""} onChange={(e) => upd(i, "dose", e.target.value)} placeholder="500 mg" /></Inline>
-                        <Inline label="For" className="w-[124px]"><input className={bare} value={m.purpose || ""} onChange={(e) => upd(i, "purpose", e.target.value)} placeholder="sugar" /></Inline>
+                          className="min-w-0 flex-1 basis-[calc(100%-5.5rem)] rounded-lg bg-transparent px-1.5 py-1 text-[15px] sm:basis-0 font-bold tracking-tight text-ink placeholder:font-medium placeholder:text-zinc-300 hover:bg-zinc-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/25" />
+                        <Inline label="Dose" className="order-last min-w-0 flex-1 sm:order-none sm:w-[118px] sm:flex-none"><input className={bare} value={m.dose || ""} onChange={(e) => upd(i, "dose", e.target.value)} placeholder="500 mg" /></Inline>
+                        <Inline label="For" className="order-last min-w-0 flex-1 sm:order-none sm:w-[124px] sm:flex-none"><input className={bare} value={m.purpose || ""} onChange={(e) => upd(i, "purpose", e.target.value)} placeholder="sugar" /></Inline>
                         <button aria-label={`Remove ${m.brand || "medicine"}`} title="Remove"
                           onClick={() => { if (m.id) setRemoved((r) => [...r, m.id!]); setMeds((ms) => ms.filter((_, j) => j !== i)); }}
                           className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-zinc-300 transition hover:bg-red-50 hover:text-red-600 group-hover:text-zinc-500">

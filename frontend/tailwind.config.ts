@@ -1,6 +1,23 @@
 import type { Config } from "tailwindcss";
 
+/**
+ * Light and dark themes (see app/globals.css and docs in frontend/README.md).
+ *
+ * Colours that change with the theme are CSS variables holding "R G B" channels, so opacity modifiers
+ * (`bg-white/70`, `text-ink/60`) keep working. Existing class names keep their meaning:
+ *   bg-white   = a raised surface (white by day, deep green-grey by night)
+ *   text-ink   = main text (ink by day, near-white by night)
+ *   zinc-*     = neutrals, mirrored at night so `text-zinc-500` stays "secondary text"
+ *   *-50..200  = soft tints (dark tints at night); *-600..900 = coloured text (lighter at night)
+ * Some colours never change: lime (brand 300/DEFAULT/500), the saturated reds/ambers, `text-white`,
+ * and `bg-ink` (always a dark card; slightly lifted at night).
+ */
+const v = (name: string) => `rgb(var(--c-${name}) / <alpha-value>)`;
+const scale = (name: string, steps: (number | string)[]) =>
+  Object.fromEntries(steps.map((s) => [s, v(`${name}-${s}`)]));
+
 const config: Config = {
+  darkMode: "class",
   content: [
     "./pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -15,39 +32,38 @@ const config: Config = {
         ],
       },
       colors: {
+        white: v("white"),
+        paper: v("paper"), // the app's background
+        panel: { DEFAULT: v("panel"), 2: v("panel-2") }, // modal and inset backgrounds
+        line: v("line"), // hairlines and dividers
+        zinc: scale("zinc", [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]),
+        red: { ...scale("red", [50, 100, 200, 600, 700, 800, 900]), 300: "#fca5a5", 400: "#f87171", 500: "#ef4444" },
+        amber: { ...scale("amber", [50, 100, 200, 600, 700, 800]), 300: "#fcd34d", 400: "#fbbf24", 500: "#f59e0b" },
+        emerald: { ...scale("emerald", [50, 100, 600, 700]), 400: "#34d399", 500: "#10b981" },
         // Fresh lime: the one brand colour. Used for active states, highlights and good news.
         brand: {
-          50: "#f5fbec",
-          100: "#e8f6d2",
-          200: "#d2eea6",
+          ...scale("brand", [50, 100, 200, 600, 700]),
           300: "#b4e26f",
           DEFAULT: "#8fd14f",
           500: "#76bd34",
-          600: "#5c9a22",
-          700: "#467519",
         },
-        // Deep green-charcoal for dark cards and primary buttons.
-        ink: {
-          DEFAULT: "#1f2a22",
-          800: "#2b382f",
-          700: "#3a4a3e",
-          600: "#536457",
-        },
-        canvas: "#eef1ec",
+        // Main text colour (and ink outlines). Backgrounds use the fixed `bg-ink` below.
+        ink: { DEFAULT: v("ink"), 800: v("ink-800"), 700: v("ink-700"), 600: v("ink-600") },
+        canvas: v("canvas"),
         // Kept for older screens (call, report, live): now the same green family.
-        accent: {
-          DEFAULT: "#5c9a22",
-          hover: "#467519",
-          soft: "#e8f6d2",
-          ink: "#2b382f",
-        },
+        accent: { DEFAULT: v("accent"), hover: v("accent-hover"), soft: v("accent-soft"), ink: v("accent-ink") },
       },
+      // Text on dark cards and red/lime buttons is always white.
+      textColor: { white: "rgb(255 255 255 / <alpha-value>)" },
+      // Deep green-charcoal for dark cards, overlays and primary buttons, in both themes.
+      backgroundColor: { ink: { DEFAULT: v("inkbg"), 800: v("inkbg-800"), 700: v("inkbg-700"), 600: v("inkbg-600") } },
+      boxShadowColor: { ink: "rgb(31 42 34 / <alpha-value>)" },
       // Height breakpoints: laptop browser windows are often only ~700-800 px tall.
       screens: { short: { raw: "(max-height: 820px)" }, tiny: { raw: "(max-height: 740px)" } },
       borderRadius: { "4xl": "2rem" },
       boxShadow: {
-        soft: "0 1px 2px rgba(31,42,34,0.04), 0 8px 24px -12px rgba(31,42,34,0.12)",
-        lift: "0 2px 4px rgba(31,42,34,0.05), 0 18px 40px -16px rgba(31,42,34,0.22)",
+        soft: "var(--shadow-soft)",
+        lift: "var(--shadow-lift)",
         glow: "0 0 0 4px rgba(143,209,79,0.25)",
       },
       letterSpacing: { label: "0.06em" },
