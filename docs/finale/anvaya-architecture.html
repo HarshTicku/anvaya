@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anvaya architecture</title>
+<meta name="claude:search" content="A technical explainer for Anvaya, a voice companion that phones older patients about their medicines. It shows the system architecture as labelled diagrams, the fallback chains for speech and understanding, a per-turn latency waterfall, a cost-per-call breakdown with a small calculator, and the path to scale. Reads like an engineering one-pager or a pitch appendix.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#eef1ec,#141c16);--panel:light-dark(#ffffff,#1f2a22);--ink:light-dark(#1f2a22,#e8efe5);
+ --soft:light-dark(#5a6a5e,#a9b8ad);--line:light-dark(#d5dcd2,#33443a);--lime:#8fd14f;--limeink:light-dark(#467519,#b4e26f);
+ --deep:#1f2a22;--red:light-dark(#d23a2a,#ff6b5b);--faint:light-dark(#e3e9df,#26342b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Plus Jakarta Sans",ui-sans-serif,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,52px);line-height:1.05;margin:0 0 14px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3vw,34px);line-height:1.1;margin:0 0 10px;font-weight:800;letter-spacing:-.01em}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.lede{font-size:18px;color:var(--soft)}
+.hero{background:var(--deep);color:#e8efe5}
+.hero .lede{color:#b9c7bd}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin-top:22px}
+.fig{border-top:3px solid var(--lime);padding-top:10px}
+.fig b{display:block;font-size:clamp(28px,3.4vw,40px);line-height:1;font-weight:800;color:#fff}
+.fig span{font-size:14px;color:#b9c7bd}
+nav.scroll{display:flex;gap:6px;margin-top:22px;white-space:nowrap}
+nav a{color:#e8efe5;text-decoration:none;border:1px solid #3a4a3e;border-radius:99px;padding:8px 14px;font-size:14px}
+nav a:hover,nav a:focus-visible{background:#2b382f;outline:2px solid var(--lime)}
+figure{margin:18px 0 0;background:var(--panel);border-radius:18px;padding:clamp(12px,2vw,24px)}
+.hero figure{background:#26342b}
+figcaption{font-size:14px;color:var(--soft);margin-top:10px;max-width:90ch}
+.hero figcaption{color:#b9c7bd}
+.dia{overflow-x:auto}
+.dia svg{display:block;width:100%;min-width:760px;height:auto}
+svg text{font-family:"Plus Jakarta Sans",ui-sans-serif,sans-serif}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
+.card{background:var(--panel);border-radius:18px;padding:20px}
+.note{font-size:14px;color:var(--soft)}
+/* waterfall */
+.wf{display:grid;gap:8px;margin-top:8px}
+.wrow{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:14px}
+.track{position:relative;height:26px;background:var(--faint);border-radius:6px}
+.seg{position:absolute;top:0;bottom:0;border-radius:6px;background:var(--ink);opacity:.85}
+.seg.wait{background:repeating-linear-gradient(45deg,var(--soft) 0 6px,transparent 6px 11px);opacity:.6}
+.seg.hot{background:var(--red);opacity:1}
+.seg.lime{background:var(--lime);opacity:1}
+.wrow .t{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.axis{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 64px;gap:10px;font-size:12px;color:var(--soft)}
+.axis div:nth-child(2){display:flex;justify-content:space-between}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+button,select,input{font:inherit}
+.tabs button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+.total{font-size:clamp(30px,4vw,44px);font-weight:800;line-height:1}
+/* cost */
+.stackbar{display:flex;height:46px;border-radius:10px;overflow:hidden;margin:12px 0}
+.stackbar div{height:100%}
+.legend{display:grid;gap:6px;font-size:14px}
+.legend div{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:8px;align-items:center}
+.legend i{width:14px;height:14px;border-radius:4px;display:block}
+.legend b{font-variant-numeric:tabular-nums}
+.ctrls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin:8px 0 14px}
+label{font-size:14px;color:var(--soft);display:grid;gap:4px}
+input[type=number],select{min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px}
+.out div{border-top:3px solid var(--lime);padding-top:8px}
+.out b{display:block;font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.out span{font-size:13px;color:var(--soft)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--soft);font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+a{color:var(--limeink)}
+.src li{font-size:14px;color:var(--soft)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}.stack td.n{text-align:start}
+.wrow,.axis{grid-template-columns:minmax(0,1fr) 54px}.wrow .lab{grid-column:1/-1}.axis div:first-child{display:none}}
+@media(prefers-reduced-motion:no-preference){.seg,.stackbar div{transition:width .35s ease,left .35s ease}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero">
+<div class="wrap">
+<h1>Anvaya: a scripted voice call with AI only where it is safe</h1>
+<p class="lede">A deterministic call engine picks every line Anvaya speaks. Models only turn an answer into schema-checked JSON, and a fixed rule catches emergencies with no network at all. Below: how the parts connect, where a turn's seconds go, and what one call costs.</p>
+<div class="figs">
+ <div class="fig"><b>2.8–3.2 s</b><span>server time per answer, measured on the deployed API</span></div>
+ <div class="fig"><b>≈ ₹17.5</b><span>one 3-minute phone check-in (≈ $0.20); 81% of it is the phone line</span></div>
+ <div class="fig"><b>≈ ₹3.4</b><span>the same check-in in the app or browser, AI and alerts only</span></div>
+ <div class="fig"><b>0</b><span>network calls needed to catch a red flag</span></div>
+</div>
+<nav class="scroll" aria-label="Sections">
+ <a href="#architecture">Architecture</a><a href="#fallbacks">Fallback chains</a><a href="#latency">Latency</a><a href="#cost">Cost per call</a><a href="#scale">Path to scale</a>
+</nav>
+
+<figure id="architecture" class="dia">
+<svg viewBox="0 0 1200 660" role="img" aria-label="Anvaya architecture: the patient's phone or browser connects through Twilio or the Next.js app to a FastAPI service, which runs speech-to-text, understanding, a fixed red-flag rule, the call engine and text-to-speech, stores state in Postgres, dials on a schedule and alerts the family by WhatsApp and a voice call." style="color:#e8efe5">
+<defs>
+ <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+ <marker id="al" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8fd14f"/></marker>
+ <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff6b5b"/></marker>
+</defs>
+<g font-size="13" fill="currentColor">
+ <!-- patient -->
+ <text x="20" y="34" font-size="12" opacity=".7">PATIENT</text>
+ <rect x="20" y="70" width="170" height="96" rx="14" fill="none" stroke="currentColor"/>
+ <rect x="38" y="84" width="26" height="46" rx="5" fill="none" stroke="currentColor"/><circle cx="51" cy="123" r="2.5"/>
+ <text x="76" y="100" font-weight="700">Real phone</text><text x="76" y="118" opacity=".75">any handset,</text><text x="76" y="134" opacity=".75">no app</text>
+ <rect x="20" y="300" width="170" height="96" rx="14" fill="none" stroke="currentColor"/>
+ <rect x="34" y="316" width="36" height="26" rx="3" fill="none" stroke="currentColor"/><path d="M28 348h48" stroke="currentColor"/>
+ <text x="84" y="330" font-weight="700">Browser phone</text><text x="84" y="348" opacity=".75">mic, VAD,</text><text x="84" y="364" opacity=".75">barge-in</text>
+ <rect x="20" y="470" width="170" height="96" rx="14" fill="none" stroke="currentColor"/>
+ <text x="36" y="500" font-weight="700">Family</text><text x="36" y="518" opacity=".75">WhatsApp, urgent call,</text><text x="36" y="534" opacity=".75">dashboard, doctor</text><text x="36" y="550" opacity=".75">report</text>
+
+ <!-- edge services -->
+ <rect x="250" y="56" width="180" height="124" rx="14" fill="#2b382f" stroke="currentColor"/>
+ <text x="266" y="84" font-weight="700">Twilio</text><text x="266" y="104" opacity=".8">voice call (PSTN)</text><text x="266" y="122" opacity=".8">Media Streams</text><text x="266" y="140" opacity=".8">μ-law 8 kHz</text><text x="266" y="158" opacity=".8">WhatsApp</text>
+ <rect x="250" y="286" width="180" height="124" rx="14" fill="#2b382f" stroke="currentColor"/>
+ <text x="266" y="314" font-weight="700">Next.js on Vercel</text><text x="266" y="334" opacity=".8">/call phone screen</text><text x="266" y="352" opacity=".8">/dashboard (polls 5 s)</text><text x="266" y="370" opacity=".8">/live (polls 1 s)</text><text x="266" y="388" opacity=".8">/report</text>
+
+ <path d="M190 112H246" stroke="currentColor" marker-end="url(#a)" marker-start="url(#a)"/><text x="196" y="104" font-size="11" opacity=".8">rings</text>
+ <path d="M190 344H246" stroke="currentColor" marker-end="url(#a)"/><text x="196" y="336" font-size="11" opacity=".8">speaks</text>
+ <path d="M250 160H226V506H194" stroke="#8fd14f" fill="none" marker-end="url(#al)"/><text x="219" y="440" font-size="11" fill="#8fd14f" transform="rotate(-90 219 440)" text-anchor="middle">WhatsApp + call</text>
+ <path d="M300 410V538H194" stroke="currentColor" fill="none" opacity=".6" marker-end="url(#a)"/><text x="306" y="530" font-size="11" opacity=".8">dashboard, report</text>
+
+ <!-- api container -->
+ <rect x="480" y="20" width="440" height="620" rx="20" fill="none" stroke="currentColor" stroke-width="1.5"/>
+ <text x="500" y="46" font-weight="800" font-size="14">FastAPI on Render · one Docker service</text>
+
+ <rect x="500" y="62" width="400" height="56" rx="10" fill="#2b382f" stroke="currentColor"/>
+ <text x="516" y="86" font-weight="700">Phone stream /twilio/stream</text><text x="516" y="104" opacity=".8">Silero VAD (ONNX) finds end of speech, barge-in, ack</text>
+ <path d="M430 92H496" stroke="currentColor" marker-end="url(#a)" marker-start="url(#a)"/><text x="436" y="84" font-size="11" opacity=".8">WebSocket</text>
+ <path d="M430 330Q462 330 470 300T500 268" stroke="currentColor" fill="none" marker-end="url(#a)"/><text x="436" y="350" font-size="11" opacity=".8">POST /turn (WAV)</text>
+
+ <rect x="500" y="146" width="120" height="78" rx="10" fill="#2b382f" stroke="currentColor"/>
+ <text x="512" y="170" font-weight="700">Speech-to-text</text><text x="512" y="188" opacity=".8">chain of 3, next</text><text x="512" y="206" opacity=".8">only on an error</text>
+ <rect x="640" y="146" width="120" height="78" rx="10" fill="#2b382f" stroke="currentColor"/>
+ <text x="652" y="170" font-weight="700">Understanding</text><text x="652" y="188" opacity=".8">LLM → checked</text><text x="652" y="206" opacity=".8">JSON only</text>
+ <rect x="780" y="146" width="120" height="78" rx="10" fill="none" stroke="#ff6b5b" stroke-width="2"/>
+ <text x="792" y="170" font-weight="700" fill="#ff6b5b">Red-flag rule</text><text x="792" y="188" opacity=".9">fixed words +</text><text x="792" y="206" opacity=".9">sugar/BP limits</text>
+ <path d="M700 118V142M560 118V142" stroke="currentColor" marker-end="url(#a)"/>
+ <path d="M620 185H636" stroke="currentColor" marker-end="url(#a)"/>
+ <path d="M760 185H776" stroke="currentColor" marker-end="url(#a)"/>
+
+ <rect x="500" y="250" width="400" height="74" rx="10" fill="#8fd14f" stroke="#8fd14f"/>
+ <text x="516" y="276" font-weight="800" fill="#1f2a22">Call engine: deterministic state machine</text>
+ <text x="516" y="296" fill="#1f2a22">picks every next question and line from locales/&lt;lang&gt;.yaml</text>
+ <text x="516" y="313" fill="#1f2a22" font-size="12">re-asks once below 0.6 confidence, then saves "unclear"</text>
+ <path d="M700 224V246M840 224V246" stroke="currentColor" marker-end="url(#a)"/>
+
+ <rect x="500" y="350" width="190" height="78" rx="10" fill="#2b382f" stroke="currentColor"/>
+ <text x="512" y="374" font-weight="700">Text-to-speech</text><text x="512" y="392" opacity=".8">fixed lines cached at start,</text><text x="512" y="410" opacity=".8">new sentence voiced</text>
+ <rect x="710" y="350" width="190" height="78" rx="10" fill="#2b382f" stroke="currentColor"/>
+ <text x="722" y="374" font-weight="700">In the background</text><text x="722" y="392" opacity=".8">symptom quotes translated</text><text x="722" y="410" opacity=".8">for the doctor report</text>
+ <path d="M595 324V346" stroke="currentColor" marker-end="url(#a)"/>
+ <path d="M500 389H470Q458 389 458 377V112" stroke="currentColor" fill="none" opacity=".6" marker-end="url(#a)"/><text x="452" y="250" font-size="11" opacity=".8" transform="rotate(-90 452 250)" text-anchor="middle">audio back</text>
+
+ <rect x="500" y="456" width="190" height="84" rx="10" fill="#2b382f" stroke="currentColor"/>
+ <text x="512" y="480" font-weight="700">Scheduler loop</text><text x="512" y="498" opacity=".8">every 15 s, Postgres</text><text x="512" y="516" opacity=".8">advisory lock: one dialler</text><text x="512" y="532" opacity=".8" font-size="12">retries +15, +30 min, cap/day</text>
+ <rect x="710" y="456" width="190" height="84" rx="10" fill="#2b382f" stroke="currentColor"/>
+ <text x="722" y="480" font-weight="700">Notify worker</text><text x="722" y="498" opacity=".8">each alert: WhatsApp</text><text x="722" y="516" opacity=".8">red: also a family call</text><text x="722" y="532" opacity=".8" font-size="12">max 1 per 10 min; re-queued</text>
+ <path d="M500 498H444Q436 498 436 490V180" stroke="currentColor" fill="none" marker-end="url(#a)"/><text x="442" y="560" font-size="11" opacity=".8">REST: place call</text>
+ <path d="M900 200H910V490H904" stroke="#ff6b5b" fill="none" marker-end="url(#ar)"/><text x="916" y="350" font-size="11" fill="#ff6b5b" transform="rotate(90 916 350)" text-anchor="middle">alert</text>
+
+ <rect x="500" y="566" width="400" height="56" rx="10" fill="none" stroke="currentColor" stroke-dasharray="5 4"/>
+ <text x="516" y="590" font-weight="700">Offline keyword classifier</text><text x="516" y="608" opacity=".8">answers when no model can (no key, no internet, all failed)</text>
+
+ <!-- right side -->
+ <text x="960" y="34" font-size="12" opacity=".7">OUTSIDE SERVICES</text>
+ <rect x="960" y="56" width="220" height="168" rx="14" fill="#2b382f" stroke="currentColor"/>
+ <text x="976" y="84" font-weight="700">AI providers</text>
+ <text x="976" y="106" opacity=".85">Sarvam: saaras v3, bulbul v3</text><text x="976" y="126" opacity=".85">OpenAI: gpt-5.4 nano + mini,</text><text x="976" y="144" opacity=".85">gpt-4o-transcribe, mini-tts</text><text x="976" y="164" opacity=".85">Gemini Flash Lite + TTS</text><text x="976" y="188" opacity=".65" font-size="12">every call has a timeout;</text><text x="976" y="204" opacity=".65" font-size="12">a provider without a key is skipped</text>
+ <path d="M920 134H956" stroke="currentColor" marker-end="url(#a)"/>
+ <text x="922" y="128" font-size="11" opacity=".8">HTTPS</text>
+
+ <rect x="960" y="262" width="220" height="150" rx="14" fill="#2b382f" stroke="currentColor"/>
+ <path d="M990 290c0-8 50-8 50 0v40c0 8-50 8-50 0z" fill="none" stroke="currentColor"/><path d="M990 290c0 8 50 8 50 0M990 310c0 8 50 8 50 0" fill="none" stroke="currentColor"/>
+ <text x="1052" y="296" font-weight="700">Postgres</text><text x="1052" y="314" opacity=".8">Supabase</text>
+ <text x="976" y="356" opacity=".85">patients, medicines, calls,</text><text x="976" y="374" opacity=".85">dose events, symptoms,</text><text x="976" y="392" opacity=".85">alerts, call state as a row</text>
+ <path d="M900 287H956" stroke="currentColor" marker-end="url(#a)" marker-start="url(#a)"/><text x="908" y="279" font-size="11" opacity=".8">state</text>
+</g>
+</svg>
+<figcaption>Everything that can decide what the patient hears lives in the green box. Models (top right) only classify; the red-flag rule sits beside them, not behind them, so an emergency is caught even when every provider is down. The same engine serves the real phone (through Twilio) and the browser phone (through the Next.js app).</figcaption>
+</figure>
+</div>
+</header>
+
+<section class="band" id="fallbacks">
+<div class="wrap">
+<h2>Every step has a way down, ending at something that needs no network</h2>
+<p>Each chain is tried left to right, set by <code>STT_PROVIDERS</code>, <code>LLM_PROVIDERS</code> and <code>TTS_PROVIDERS</code>. A provider without its key is skipped, and every request has a timeout, so a slow provider costs seconds, not the call.</p>
+<figure class="dia">
+<svg viewBox="0 0 1160 330" role="img" aria-label="Fallback chains: listening goes Sarvam, OpenAI, Gemini, then the browser; understanding asks two OpenAI models together, then Gemini, then an offline keyword classifier, with a fixed red-flag rule on every answer; the voice comes from the cache, then Sarvam, Gemini, OpenAI, then the browser.">
+<defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-size="13" fill="currentColor">
+ <text x="0" y="52" font-weight="800">Listening</text>
+ <text x="0" y="152" font-weight="800">Understanding</text>
+ <text x="0" y="262" font-weight="800">Voice</text>
+ <g id="r1">
+  <rect x="130" y="24" width="180" height="48" rx="10" fill="none" stroke="currentColor"/><text x="144" y="44" font-weight="700">Sarvam saaras v3</text><text x="144" y="62" opacity=".7" font-size="12">silent on noise, never guesses</text>
+  <rect x="350" y="24" width="180" height="48" rx="10" fill="none" stroke="currentColor"/><text x="364" y="44" font-weight="700">OpenAI 4o-transcribe</text><text x="364" y="62" opacity=".7" font-size="12">6 s limit, script hint only</text>
+  <rect x="570" y="24" width="160" height="48" rx="10" fill="none" stroke="currentColor"/><text x="584" y="44" font-weight="700">Gemini audio</text><text x="584" y="62" opacity=".7" font-size="12">last cloud option</text>
+  <rect x="770" y="24" width="190" height="48" rx="10" fill="none" stroke="currentColor" stroke-dasharray="5 4"/><text x="784" y="44" font-weight="700">Browser recognition</text><text x="784" y="62" opacity=".7" font-size="12">browser phone only</text>
+  <path d="M310 48H346M530 48H566M730 48H766" stroke="currentColor" marker-end="url(#b)"/>
+ </g>
+ <rect x="130" y="112" width="180" height="70" rx="10" fill="none" stroke="currentColor"/><text x="144" y="134" font-weight="700">OpenAI nano ∥ mini</text><text x="144" y="152" opacity=".7" font-size="12">asked together, 4 s each;</text><text x="144" y="168" opacity=".7" font-size="12">first confident answer wins</text>
+ <rect x="350" y="112" width="180" height="70" rx="10" fill="none" stroke="currentColor"/><text x="364" y="134" font-weight="700">Gemini Flash Lite</text><text x="364" y="152" opacity=".7" font-size="12">only if both were unsure</text><text x="364" y="168" opacity=".7" font-size="12">or failed</text>
+ <rect x="570" y="112" width="160" height="70" rx="10" fill="#8fd14f" stroke="#8fd14f"/><text x="584" y="134" font-weight="700" fill="#1f2a22">Offline keywords</text><text x="584" y="152" fill="#1f2a22" font-size="12">no key, no internet:</text><text x="584" y="168" fill="#1f2a22" font-size="12">plain answers, 4 languages</text>
+ <path d="M310 147H346M530 147H566" stroke="currentColor" marker-end="url(#b)"/>
+ <rect x="770" y="96" width="380" height="104" rx="10" fill="none" stroke="var(--red)" stroke-width="2"/>
+ <text x="786" y="118" font-weight="800" fill="var(--red)">Red-flag rule runs on every answer</text>
+ <text x="786" y="138" opacity=".85" font-size="12">chest pain, breathlessness, fainting, confusion, blood in</text>
+ <text x="786" y="154" opacity=".85" font-size="12">cough, sugar/BP outside limits. Asks once if it is happening;</text>
+ <text x="786" y="170" opacity=".85" font-size="12">yes or silence alerts the family ("call 108 if worse"). An LLM</text>
+ <text x="786" y="186" opacity=".85" font-size="12">can add a flag with quoted evidence, never drop one.</text>
+ <path d="M730 147H766" stroke="var(--red)" marker-end="url(#b)" style="color:var(--red)"/>
+ <rect x="130" y="234" width="180" height="48" rx="10" fill="#8fd14f" stroke="#8fd14f"/><text x="144" y="254" font-weight="700" fill="#1f2a22">Cache: 0 ms</text><text x="144" y="272" fill="#1f2a22" font-size="12">fixed lines voiced at start-up</text>
+ <rect x="350" y="234" width="180" height="48" rx="10" fill="none" stroke="currentColor"/><text x="364" y="254" font-weight="700">Sarvam bulbul v3</text><text x="364" y="272" opacity=".7" font-size="12">≈ 2 s for a new sentence</text>
+ <rect x="570" y="234" width="160" height="48" rx="10" fill="none" stroke="currentColor"/><text x="584" y="254" font-weight="700">Gemini TTS</text><text x="584" y="272" opacity=".7" font-size="12">then OpenAI mini-tts</text>
+ <rect x="770" y="234" width="190" height="48" rx="10" fill="none" stroke="currentColor" stroke-dasharray="5 4"/><text x="784" y="254" font-weight="700">Browser voice</text><text x="784" y="272" opacity=".7" font-size="12">browser phone only</text>
+ <path d="M310 258H346M530 258H566M730 258H766" stroke="currentColor" marker-end="url(#b)"/>
+ <text x="130" y="318" opacity=".7" font-size="12">Dashed: browser phone only. On a real phone, a failed voice for the family alert falls back to Twilio's own English voice.</text>
+</g>
+</svg>
+<figcaption>The two green boxes are why a call never stalls: fixed lines play from the cache, and the offline classifier answers when every model is down. The red box never depends on anything to its left; only a clear "no" to its confirming question clears a flag.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band" id="latency" style="background:var(--panel)">
+<div class="wrap">
+<h2>About 4.3 seconds from the patient's last word to Anvaya's reply</h2>
+<p>Measured on 13 Dec 2026 on the deployed API (Render free tier, Oregon; Supabase Postgres): two full check-ins, 10 answer turns. Bars use the middle of each measured range. A short neutral "achha" plays as soon as the answer is heard, so the gap does not feel like dead air.</p>
+<div class="tabs" role="group" aria-label="Turn type">
+ <button id="t-phone" aria-pressed="true">Phone, fixed reply</button>
+ <button id="t-new" aria-pressed="false">Phone, new sentence</button>
+ <button id="t-web" aria-pressed="false">Browser phone</button>
+</div>
+<div class="cols" style="align-items:end">
+ <div><div class="total" id="lat-total">4.3 s</div><div class="note" id="lat-note">from the patient going quiet to the first syllable of the reply (open questions wait 0.5–1.2 s longer)</div></div>
+ <div class="note">Striped: a deliberate wait. Red: the one step that is sometimes large. Lime: the cache doing its job.</div>
+</div>
+<div class="axis" style="margin-top:14px"><div></div><div id="ticks"></div><div></div></div>
+<div class="wf" id="wf"></div>
+<div class="cols" style="margin-top:28px">
+ <div class="card" style="background:var(--bg)">
+  <h3>Where the seconds go</h3>
+  <table class="stack">
+   <thead><tr><th>Step</th><th>Measured</th><th>Why</th></tr></thead>
+   <tbody>
+    <tr><td>End-of-speech wait</td><td class="n">1.0–2.2 s</td><td>1.0 s on yes/no and dose answers, 1.5–2.2 s on open questions: older speakers pause mid-sentence</td></tr>
+    <tr><td>Speech-to-text</td><td class="n">0.48–0.69 s</td><td>Sarvam saaras, plus ≈0.15 s saving audio</td></tr>
+    <tr><td>Understanding</td><td class="n">1.3–1.6 s</td><td>nano 1.3–1.6 s, mini 0.95–1.3 s, asked together</td></tr>
+    <tr><td>Database</td><td class="n">0.65–0.86 s</td><td>8–11 queries at ≈80 ms: database and server are in different regions</td></tr>
+    <tr><td>Voice, fixed line</td><td class="n">≈0 s</td><td>pre-generated at start-up</td></tr>
+    <tr><td>Voice, new sentence</td><td class="n">1.9–2.1 s</td><td>about 1 turn in 5</td></tr>
+    <tr><td>Phone audio path</td><td class="n">0.2–0.5 s</td><td>Twilio media both ways</td></tr>
+   </tbody>
+  </table>
+ </div>
+ <div class="card" style="background:var(--bg)">
+  <h3>Next savings, biggest first</h3>
+  <div class="legend" id="save"></div>
+  <p class="note" style="margin-top:12px">Already done: the two OpenAI models run together instead of one after the other (−1.2 to −1.5 s on unsure answers), replies are voiced sentence by sentence so only the new sentence costs time, and the wait after yes/no and dose answers went from 1.5 s to 1.0 s.</p>
+ </div>
+</div>
+</div>
+</section>
+
+<section class="band" id="cost">
+<div class="wrap">
+<h2>One phone check-in costs about ₹17.5, and the phone line is most of it</h2>
+<p>List prices as of December 2026, for one 3-minute morning call: about 10 answers, 40 s of patient speech sent to speech-to-text, two new sentences voiced, and one family WhatsApp (in practice one per alert per caregiver, so zero to several). Exchange rate assumed at $1 = ₹88. Fixed lines come from the cache, so they cost nothing per call.</p>
+<div class="cols">
+ <div class="card">
+  <div class="tabs" role="group" aria-label="Channel">
+   <button id="c-phone" aria-pressed="true">Real phone</button>
+   <button id="c-app" aria-pressed="false">App or browser</button>
+  </div>
+  <div class="total" id="c-total">₹17.5</div><div class="note" id="c-sub">per check-in</div>
+  <div class="stackbar" id="c-bar" role="img" aria-label="Cost per call by part"></div>
+  <div class="legend" id="c-leg"></div>
+ </div>
+ <div class="card">
+  <h3>What it costs at scale</h3>
+  <div class="ctrls">
+   <label for="i-min">Call length, minutes<input id="i-min" type="number" min="1" max="10" step="0.5" value="3"></label>
+   <label for="i-day">Calls per patient per day<input id="i-day" type="number" min="1" max="3" step="1" value="2"></label>
+   <label for="i-pat">Patients<input id="i-pat" type="number" min="1" step="100" value="1000"></label>
+  </div>
+  <div class="out">
+   <div><b id="o-call">₹17.5</b><span>per call</span></div>
+   <div><b id="o-pm">₹1,051</b><span>per patient per month</span></div>
+   <div><b id="o-tot">₹10.5 lakh</b><span>per month for everyone</span></div>
+  </div>
+  <p class="note" style="margin-top:14px">The phone minute dominates. Moving the voice leg to an Indian telephony provider, or to an app call for patients who can take one, is the lever; the AI part is about ₹2.8 a call.</p>
+ </div>
+</div>
+<div class="card scroll" style="margin-top:18px">
+<table class="stack">
+ <thead><tr><th>Part</th><th>Unit price</th><th>Use per call</th><th>Per call</th></tr></thead>
+ <tbody id="c-tab"></tbody>
+</table>
+<p class="note" style="margin-top:12px">Hidden cost today: the voice cache lives in <code>/tmp</code> on the free Render instance, so every restart re-voices about 44 lines per patient in two formats, plus the family alert lines (≈5,100–5,850 characters, ≈₹15–17.5), about a whole call. Object storage removes it.</p>
+</div>
+</div>
+</section>
+
+<section class="band" id="scale" style="background:var(--panel)">
+<div class="wrap">
+<h2>The engine already scales out; four plumbing changes take it to 100k patients</h2>
+<p>Call state is a database row and each turn is stateless, so more API instances work behind a load balancer as they are; the advisory lock keeps exactly one of them dialling. What changes is the plumbing around the engine.</p>
+<figure class="dia">
+<svg viewBox="0 0 1160 360" role="img" aria-label="Today: one Render instance walks every phone patient every 15 seconds, holds a database connection through speech-to-text and understanding, and keeps the voice cache in temporary storage. Next: several API instances, an indexed due-calls query feeding a dial queue with idempotency keys, commits before provider calls, and object storage for audio.">
+<defs><marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-size="13" fill="currentColor">
+ <text x="0" y="24" font-weight="800" font-size="15">Today (demo)</text>
+ <rect x="0" y="40" width="250" height="150" rx="12" fill="none" stroke="currentColor"/>
+ <text x="14" y="64" font-weight="700">1 Render instance</text>
+ <text x="14" y="86" opacity=".8">scheduler walks every phone</text><text x="14" y="104" opacity=".8">patient every 15 s</text>
+ <text x="14" y="128" fill="var(--red)">DB connection held through</text><text x="14" y="146" fill="var(--red)">STT → LLM (pool 5+5)</text>
+ <text x="14" y="170" opacity=".8">sleeps when idle (free tier)</text>
+ <rect x="290" y="40" width="200" height="66" rx="12" fill="none" stroke="currentColor"/><text x="304" y="64" font-weight="700">Postgres</text><text x="304" y="84" opacity=".8">calls, alerts: primary</text><text x="304" y="100" opacity=".8">keys only, no indexes</text>
+ <rect x="290" y="124" width="200" height="66" rx="12" fill="none" stroke="var(--red)"/><text x="304" y="148" font-weight="700">/tmp on the instance</text><text x="304" y="168" opacity=".8">voice cache, recordings:</text><text x="304" y="184" opacity=".8">lost on every restart</text>
+ <path d="M250 73H286M250 157H286" stroke="currentColor" marker-end="url(#c)"/>
+
+ <text x="580" y="24" font-weight="800" font-size="15">Next (production)</text>
+ <rect x="580" y="40" width="170" height="64" rx="12" fill="none" stroke="currentColor"/><text x="594" y="64" font-weight="700">Due-calls query</text><text x="594" y="84" opacity=".8">new index on call time</text>
+ <rect x="790" y="40" width="170" height="64" rx="12" fill="#8fd14f" stroke="#8fd14f"/><text x="804" y="64" font-weight="700" fill="#1f2a22">Dial queue</text><text x="804" y="84" fill="#1f2a22">idempotency keys</text>
+ <rect x="1000" y="40" width="160" height="64" rx="12" fill="none" stroke="currentColor"/><text x="1014" y="64" font-weight="700">Twilio / Indian</text><text x="1014" y="84" opacity=".8">telephony, rate-limited</text>
+ <path d="M750 72H786M960 72H996" stroke="currentColor" marker-end="url(#c)"/>
+ <rect x="580" y="136" width="380" height="74" rx="12" fill="none" stroke="currentColor"/>
+ <rect x="596" y="150" width="104" height="46" rx="8" fill="none" stroke="currentColor"/><text x="608" y="178">API #1</text>
+ <rect x="716" y="150" width="104" height="46" rx="8" fill="none" stroke="currentColor"/><text x="728" y="178">API #2</text>
+ <rect x="836" y="150" width="104" height="46" rx="8" fill="none" stroke="currentColor"/><text x="848" y="178">API #n</text>
+ <text x="580" y="232" opacity=".8">commit before speech-to-text and LLM calls; one call row locked per turn</text>
+ <rect x="1000" y="136" width="160" height="74" rx="12" fill="none" stroke="currentColor"/><text x="1014" y="162" font-weight="700">Object storage</text><text x="1014" y="182" opacity=".8">voice cache, audio</text><text x="1014" y="198" opacity=".8">with retention</text>
+ <path d="M960 173H996" stroke="currentColor" marker-end="url(#c)"/>
+ <path d="M770 136V108" stroke="currentColor" marker-end="url(#c)"/>
+
+ <g font-size="13">
+  <rect x="0" y="262" width="1160" height="84" rx="12" fill="none" stroke="currentColor" stroke-dasharray="5 4"/>
+  <text x="16" y="290" font-weight="700">Unchanged at any size:</text>
+  <text x="200" y="290" opacity=".85">the call engine, the locale files and the red-flag rule. The rule makes no network call, so it costs nothing to scale.</text>
+  <text x="16" y="318" font-weight="700">What breaks first:</text>
+  <text x="200" y="318" opacity=".85">≈1k patients: the DB pool during turns and per-poll writes on the dashboard. ≈100k: the scheduler's full walk and start-up voice warm-up.</text>
+ </g>
+</g>
+</svg>
+<figcaption>Left is what runs for the finale; right is the same engine with the plumbing changed. The only new box is the queue in front of the phone line; everything else is moving state off the instance.</figcaption>
+</figure>
+<div class="card" style="margin-top:18px;background:var(--bg)">
+<h3>Sources and assumptions</h3>
+<ul class="src">
+ <li>Latency: <code>docs/latency.md</code>, measured on the deployed API, 13 Dec 2026.</li>
+ <li>Twilio voice to an Indian mobile, $0.0496 per minute: <a href="https://www.twilio.com/en-us/voice/pricing/in">Twilio Voice pricing, India</a>. Media Streams at about $0.004 per minute and a Twilio WhatsApp fee of about $0.005 per message are assumptions; check them in the Twilio console.</li>
+ <li>Sarvam speech-to-text ₹30 per hour, bulbul v3 ₹30 per 10,000 characters: <a href="https://sarvam.ai/api-pricing">Sarvam API pricing</a>.</li>
+ <li>OpenAI gpt-5.4 nano $0.20 / $1.25 and mini $0.75 / $4.50 per million input / output tokens: <a href="https://developers.openai.com/api/docs/models/gpt-5.4-nano">nano</a>, <a href="https://developers.openai.com/api/docs/models/gpt-5.4-mini">mini</a>. About 900 input and 150 output tokens per model per answer, with reasoning off, measured from the prompt in <code>engine/nlu.py</code>. Both models are asked on every answer and both are billed.</li>
+ <li>WhatsApp utility template in India about ₹0.13 per message (Meta's rate card; third-party figures range ₹0.13–0.145): <a href="https://developers.facebook.com/docs/whatsapp/pricing">WhatsApp Business pricing</a>.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const fx=88;
+// ---------- latency
+const steps={
+ phone:[["Patient stops; wait (yes/no answer)",0,1.0,"wait"],["Speech-to-text",1.0,0.75,""],["Understanding",1.75,1.45,""],["Engine + database",3.2,0.75,""],["Voice (cached)",3.95,0.02,"lime"],["Twilio audio path",3.97,0.35,""]],
+ new:[["Patient stops; wait (yes/no answer)",0,1.0,"wait"],["Speech-to-text",1.0,0.75,""],["Understanding",1.75,1.45,""],["Engine + database",3.2,0.75,""],["Voice (new sentence)",3.95,2.0,"hot"],["Twilio audio path",5.95,0.35,""]],
+ web:[["Patient stops; wait (yes/no answer)",0,1.0,"wait"],["Upload answer (16 kHz WAV)",1.0,0.4,""],["Speech-to-text",1.4,0.75,""],["Understanding",2.15,1.45,""],["Engine + database",3.6,0.75,""],["Voice (cached)",4.35,0.02,"lime"],["Download reply (WAV)",4.37,0.45,""]]
+};
+const notes={phone:"from the patient going quiet to the first syllable of the reply (open questions wait 0.5–1.2 s longer)",new:"about 1 turn in 5 needs a sentence voiced fresh",web:"browser phone: the answer and reply travel as WAV files"};
+const MAX=6.5;
+$("ticks").innerHTML=[0,1,2,3,4,5,6].map(t=>`<span>${t} s</span>`).join("");
+function lat(k){
+ const s=steps[k];const end=Math.max(...s.map(r=>r[1]+r[2]));
+ $("lat-total").textContent=end.toFixed(1)+" s";$("lat-note").textContent=notes[k];
+ $("wf").innerHTML=s.map(r=>`<div class="wrow"><div class="lab">${r[0]}</div><div class="track"><div class="seg ${r[3]}" style="left:${r[1]/MAX*100}%;width:${Math.max(r[2],0.04)/MAX*100}%"></div></div><div class="t">${r[2]<0.05?"≈0":r[2].toFixed(2).replace(/0$/,"")} s</div></div>`).join("");
+ for(const [id,key] of [["t-phone","phone"],["t-new","new"],["t-web","web"]])$(id).setAttribute("aria-pressed",String(key===k));
+}
+$("t-phone").onclick=()=>lat("phone");$("t-new").onclick=()=>lat("new");$("t-web").onclick=()=>lat("web");
+lat("phone");
+const save=[["Database next to the server","−0.6 s every turn","var(--ink)"],["Streaming voice for new sentences","most of 2 s, 1 turn in 5","var(--red)"],["Compressed reply audio to the browser","about −0.3 s, browser only","var(--soft)"]];
+$("save").innerHTML=save.map(r=>`<div><i style="background:${r[2]}"></i><span>${r[0]}</span><b>${r[1]}</b></div>`).join("");
+
+// ---------- cost (per call, in ₹), as functions of minutes
+const parts=[
+ {k:"Twilio voice, Indian mobile",u:"$0.0496 / min",use:m=>`${m} min`,c:m=>m*0.0496*fx,col:"#1f2a22",phone:1},
+ {k:"Twilio Media Streams",u:"≈$0.004 / min",use:m=>`${m} min`,c:m=>m*0.004*fx,col:"#53645a",phone:1},
+ {k:"Understanding (OpenAI nano + mini)",u:"$0.20–0.75 in, $1.25–4.50 out per 1M tokens",use:m=>`${Math.round(m*10/3)} answers × 2 models`,c:m=>(m*10/3)*(900*0.20e-6+150*1.25e-6+900*0.75e-6+150*4.5e-6)*fx,col:"#8fd14f"},
+ {k:"Voice (Sarvam bulbul v3)",u:"₹30 / 10,000 chars",use:m=>`≈${Math.round(m*100)} new chars`,c:m=>m*100*30/10000,col:"#b4e26f"},
+ {k:"Listening (Sarvam saaras v3)",u:"₹30 / hour",use:m=>`≈${Math.round(m*40/3)} s of speech`,c:m=>(m*40/3)*30/3600,col:"#5c9a22"},
+ {k:"WhatsApp to the family",u:"≈₹0.13 Meta + ≈$0.005 Twilio",use:()=>"1 message (assumed)",c:()=>0.13+0.005*fx,col:"#d23a2a"},
+ {k:"After-call translation",u:"nano, ≈3 short quotes",use:()=>"3 requests",c:()=>3*(500*0.20e-6+100*1.25e-6)*fx,col:"#a9b8ad"}
+];
+let chan="phone";
+const rs=v=>"₹"+(v<10?v.toFixed(2):v.toFixed(1));
+const big=v=>v>=1e7?"₹"+(v/1e7).toFixed(2)+" crore":v>=1e5?"₹"+(v/1e5).toFixed(1)+" lakh":"₹"+Math.round(v).toLocaleString("en-IN");
+function cost(){
+ const m=Math.min(10,Math.max(1,+$("i-min").value||3));const d=Math.min(3,Math.max(1,+$("i-day").value||2));const n=Math.max(1,+$("i-pat").value||1);
+ const ps=parts.filter(p=>chan==="phone"||!p.phone).map(p=>({...p,v:p.c(m)}));
+ const tot=ps.reduce((a,p)=>a+p.v,0);
+ $("c-total").textContent=rs(tot);$("c-sub").textContent=`per ${m}-minute check-in, ≈ $${(tot/fx).toFixed(3)}`;
+ $("c-bar").innerHTML=ps.map(p=>`<div title="${p.k}" style="width:${p.v/tot*100}%;background:${p.col}"></div>`).join("");
+ $("c-leg").innerHTML=ps.map(p=>`<div><i style="background:${p.col}"></i><span>${p.k}</span><b>${rs(p.v)} · ${Math.round(p.v/tot*100)}%</b></div>`).join("");
+ $("c-tab").innerHTML=parts.map(p=>{const on=chan==="phone"||!p.phone;return `<tr style="${on?"":"opacity:.45"}"><td>${p.k}</td><td>${p.u}</td><td>${p.use(m)}</td><td class="n">${on?rs(p.c(m)):"not used"}</td></tr>`}).join("")+`<tr><td><b>Total</b></td><td></td><td></td><td class="n"><b>${rs(tot)}</b></td></tr>`;
+ $("o-call").textContent=rs(tot);$("o-pm").textContent=big(tot*d*30);$("o-tot").textContent=big(tot*d*30*n);
+ $("c-phone").setAttribute("aria-pressed",String(chan==="phone"));$("c-app").setAttribute("aria-pressed",String(chan!=="phone"));
+}
+$("c-phone").onclick=()=>{chan="phone";cost()};$("c-app").onclick=()=>{chan="app";cost()};
+for(const id of ["i-min","i-day","i-pat"])$(id).addEventListener("input",cost);
+cost();
+}
+</script>
+</body>
+</html>
