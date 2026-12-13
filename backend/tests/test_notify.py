@@ -154,3 +154,42 @@ def test_delay_then_reread_skips_alert_deleted_meanwhile(db, fake, monkeypatch):
     monkeypatch.setattr(notify, "INLINE", False)
     notify._run(aid, db.get_bind(), notify.NOTIFY_DELAY_S)
     assert slept == [3.0] and fake["wa"] == [] and fake["calls"] == []
+
+
+def test_two_processes_with_the_same_alert_send_once(db, fake):
+    """Each loaded the alert before either sent it (two workers, an overlapping deploy): the database claim
+    lets only one of them call and message the family."""
+    from sqlalchemy.orm import Session
+    a = _alert(db)
+    with Session(bind=db.get_bind(), expire_on_commit=False) as s1, \
+            Session(bind=db.get_bind(), expire_on_commit=False) as s2:
+        a1, a2 = s1.get(Alert, a.id), s2.get(Alert, a.id)
+        assert a1.notified_at is None and a2.notified_at is None
+        notify.deliver(s1, a1)
+        notify.deliver(s2, a2)
+    assert len(fake["wa"]) == 1 and len(fake["calls"]) == 1
+
+
+def test_an_alert_nobody_was_told_about_stays_unclaimed(db, fake):
+    a = _alert(db, priority="normal", message="Patient mentioned a cough")
+    cg = db.query(Patient).first().caregivers[0]
+    cg.alert_prefs = {"daily_summary": False, "priority": True}
+    db.commit()
+    notify.deliver(db, a)
+    db.refresh(a)
+    assert a.notified_at is None and fake["wa"] == []
+
+
+def test_requeue_after_restart_picks_only_recent_undelivered_alerts(db, fake, monkeypatch):
+    queued = []
+    monkeypatch.setattr(notify, "alert_created", lambda alert_id, bind: queued.append(alert_id))
+    fresh = _alert(db)
+    old = Alert(patient_id=fresh.patient_id, priority="red", type="red_flag", message="RED FLAG: fainting.",
+                created_at=clock.now() - timedelta(hours=1))
+    done = Alert(patient_id=fresh.patient_id, priority="red", type="red_flag", message="RED FLAG: fainting.",
+                 created_at=clock.now(), notified_at=clock.now())
+    db.add_all([old, done])
+    db.commit()
+    queued.clear()  # the commits above queued them too (the normal path); only the re-queue counts here
+    notify.requeue_undelivered(db.get_bind())
+    assert fresh.id in queued and old.id not in queued and done.id not in queued

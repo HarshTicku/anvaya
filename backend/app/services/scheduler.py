@@ -14,7 +14,7 @@ log = logging.getLogger("anvaya.scheduler")
 RING_TIMEOUT = timedelta(minutes=2)   # unanswered ring -> missed -> retry +15/+30
 DUE_WINDOW = timedelta(hours=2)       # don't start a morning call in the evening
 STALE_LIVE = timedelta(minutes=15)    # an "in_progress" call older than this was abandoned (tab closed, crash)
-DAILY_DIAL_CAP = 12  # dialled phone calls per patient per day; a runaway loop or abuse stops here
+DAILY_DIAL_CAP = settings.daily_dial_cap  # dialled phone calls per patient per day; a runaway loop or abuse stops here
 RETRY_GRACE = timedelta(hours=1)      # a retry not rung within this of its time (or from an earlier day) expires
 
 

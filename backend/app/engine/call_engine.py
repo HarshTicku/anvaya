@@ -8,6 +8,7 @@ State (call.state):
   symptom_id: int|None
 """
 import copy
+import re
 
 from sqlalchemy import event as sa_event
 from sqlalchemy.orm import Session
@@ -23,6 +24,14 @@ from app.schemas import MedInfo, NLUContext, NLUResult, TurnOut
 from app.services import retries, stock
 
 LOW_CONF = 0.6
+NOTE_MAX = 200  # an LLM-written remark can reach the family on WhatsApp: keep it short and link-free
+
+
+def safe_note(text: str) -> str:
+    """LLM-written text bound for the family (alert, WhatsApp): no links, bounded length."""
+    t = re.sub(r"(?i)\b(?:https?://|www\.)\S+", "", text or "")
+    t = " ".join(t.split())
+    return t if len(t) <= NOTE_MAX else t[:NOTE_MAX - 1].rstrip() + "…"
 RED_FLAG_NAMES = set(kw.RED_FLAGS)
 EXPECT = {"greeting": "yes_no", "dose": "dose", "reason": "reason", "reason_same": "same_reason", "since": "since",
           "wellbeing_sleep": "wellbeing", "wellbeing_appetite": "wellbeing", "wellbeing_followup": "concern",
@@ -112,7 +121,7 @@ class CallEngine:
         health_extra = r.extra and r.extra_topic and r.extra_topic != "not_health"
         if not (health_extra or syms):
             return  # nothing health-related beyond the answer (unrelated chit-chat is ignored)
-        note = r.extra or r.translation_en or text
+        note = safe_note(r.extra or r.translation_en or text)
         self._symptom(syms[0] if syms else "note", "concern", text, note)
         self._alert("normal", "concern", f"Patient mentioned: \"{note}\"")
         self._say("extra_noted")

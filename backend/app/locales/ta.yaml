@@ -127,7 +127,7 @@ vocab:
   red_flags:
     chest_pain: [நெஞ்சு வலி, நெஞ்சுவலி, nenju vali, nenju vazhi]
     breathlessness: [மூச்சு வாங்கு, மூச்சு விட, மூச்சு திணற, மூச்சுத்திணறல், moochu vaang, moochu vang, moochu thinar,
-      moochu muttu]
+      moochu muttu, moochu vida mudiyal, மூச்சு விட முடியல]
     fainting: [மயக்க, மயங்கி, mayakkam, mayangi]
     confusion: [குழப்பம், kuzhappam]
     blood_in_cough: [இருமலில் ரத்தம், ரத்தம் வருது, ரத்தம் வந்தது, raththam varudhu]
@@ -146,6 +146,7 @@ vocab:
     word: [illa, illai, இல்லை, இல்ல]
   unsure_or_ongoing: [தெரியல, தெரியவில்லை, கொஞ்சம்]
   sugar: [சுகர், சர்க்கரை]
+  tablet_count: [மாத்திரை, maathirai, mathirai]
   bp: [பிபி, பிரஷர்]
   slots:
     morning: [காலை, kaalai]

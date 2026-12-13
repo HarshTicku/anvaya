@@ -29,6 +29,11 @@ async def lifespan(app: FastAPI):
     from app.seed import seed
     with SessionLocal() as db:
         seed(db)
+    try:
+        from app.db import engine
+        notify.requeue_undelivered(engine)  # red-flag alerts queued in memory before a restart
+    except Exception:  # noqa: BLE001
+        logging.getLogger("anvaya").exception("re-queueing undelivered alerts failed")
     from app.services import warmup
     warmup.start()
     from app.services import scheduler_loop

@@ -22,7 +22,7 @@ Anvaya is a voice companion that calls older patients about their medicines, rec
 ```bash
 # backend
 cd backend && uv venv -p 3.12 .venv && uv pip install -p .venv -r requirements.txt
-.venv/bin/pytest -q                      # ~230 tests, <10 s, no API keys or credits used
+.venv/bin/pytest -q                      # ~430 tests, <10 s, no API keys or credits used
 .venv/bin/python -m eval.run_nlu --set heldout   # accuracy eval, offline, free (--llm openai needs --allow-paid)
 .venv/bin/uvicorn app.main:app --reload  # SQLite unless DATABASE_URL is set
 
@@ -35,7 +35,7 @@ docker compose up --build
 
 ## Rules every change must keep
 
-1. **The engine picks every line Anvaya speaks.** The LLM only classifies answers. Never let LLM output reach the patient as free speech, except through the strict guard in `engine/ack.py`.
+1. **The engine picks every line Anvaya speaks.** The LLM only classifies answers. Never let LLM output reach the patient as free speech. Spoken lines are fixed templates in `app/locales/<code>.yaml`; acknowledgements come from the fixed `acks` table.
 2. **Never diagnose, change a dose, or tell a patient a symptom is fine.**
 3. **The red-flag check is a fixed rule** (`keywords.py` plus the reading limits). It must not depend on an LLM being up.
 4. **Unsure means "unclear", never a guess.** Below confidence 0.6, re-ask once, then save `unclear` and tell the family.
@@ -44,12 +44,12 @@ docker compose up --build
 
 ## How we work
 
-- **`harsh/finale` is the base branch for finale work, not `main`.** `main` is what the live site deploys; leave it alone.
-- Branch off `harsh/finale` for each workstream (for example `harsh/ws1-wispr`, `ws3-eval`) and open PRs into `harsh/finale`.
-- **Never push to `main`, never merge into `main`.** Harsh or Ayush decide when `harsh/finale` goes to `main`.
+- **`main` is the base branch.** It is also what the live site deploys, so it only changes through reviewed PRs.
+- Branch off `main` for each workstream (for example `harsh/ws1-wispr`, `ayush/finale-review-fixes`) and open PRs into `main`.
+- **Never push straight to `main`.** Harsh or Ayush merge PRs into it.
 - PRs that touch `backend/app/engine/` need a review from Ayush.
 - Each PR description says what changed, how it was tested, and includes a screenshot or recording for UI changes.
-- CI (`.github/workflows/ci.yml`) runs the backend tests, the frontend build and the no-audio check on every PR and on every push to `harsh/**` and `ws*` branches.
+- CI (`.github/workflows/ci.yml`) runs the backend tests, the frontend build and the no-audio check on every PR and on every push to `main`, `harsh/**` and `ws*` branches.
 
 ## Integration points
 

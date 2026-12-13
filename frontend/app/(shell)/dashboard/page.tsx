@@ -30,6 +30,13 @@ export default function Dashboard() {
   const languages = useLanguages();
   const { p, alerts, timeline, insights, offline, edit, ask } = useApp();
   const [rang, setRang] = useState<number | null>(null);
+  const [ringFailed, setRingFailed] = useState(false);
+  const ringNow = (id: number) => {
+    setRingFailed(false);
+    ring(id)
+      .then(() => { setRang(id); setTimeout(() => setRang(null), 8000); })
+      .catch(() => { setRingFailed(true); setTimeout(() => setRingFailed(false), 6000); });
+  };
   // Set in the browser: the page is pre-rendered at build time, so a date computed during render would be stale.
   const [todayLabel, setTodayLabel] = useState("");
   useEffect(() => {
@@ -140,8 +147,8 @@ export default function Dashboard() {
                 Next call <b className="font-semibold text-white">{nextCallLabel(p.next_call)}</b>
                 <span className="ml-1.5 rounded-full bg-white/10 px-2 py-0.5 text-[11px]">{p.call_channel === "phone" ? "📞 Real phone" : "💻 Browser"}</span>
               </span>
-              <button onClick={() => ring(p.id).then(() => setRang(p.id))} className="btn-lime">
-                <Icon name="phone" size={14} />{rang === p.id ? (p.call_channel === "phone" ? "Calling…" : "Ringing…") : "Ring now"}
+              <button onClick={() => ringNow(p.id)} className="btn-lime">
+                <Icon name="phone" size={14} />{ringFailed ? "Couldn't ring, try again" : rang === p.id ? (p.call_channel === "phone" ? "Calling…" : "Ringing…") : "Ring now"}
               </button>
               <Link href={`/call/${p.id}`} className="inline-flex h-9 items-center rounded-full bg-white/10 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-white/20">Their phone</Link>
             </div>

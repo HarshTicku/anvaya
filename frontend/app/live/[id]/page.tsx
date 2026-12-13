@@ -33,7 +33,11 @@ export default function LivePage() {
     return () => { stop = true; clearInterval(t); };
   }, [id]);
 
-  if (!d) return <main className="min-h-screen bg-black" />;
+  if (!d) return (
+    <main className="grid min-h-screen place-items-center bg-black text-center text-white/70">
+      <p className="text-3xl font-semibold">Connecting to Anvaya…</p>
+    </main>
+  );
 
   const active = d.call && ["ringing", "in_progress"].includes(d.call.status);
   const anvaya = [...d.lines].reverse().find((l) => l.speaker === "anvaya");

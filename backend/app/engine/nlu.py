@@ -106,7 +106,8 @@ def _verified_symptoms(text: str, r: NLUResult) -> list[str]:
     kept = [s for s in r.symptoms if s not in EMERGENCY or s in fixed or (llm_ok and s not in denied)]
     dropped = [s for s in r.symptoms if s not in kept]
     if dropped:
-        log.warning("nlu: dropped unverified emergency symptoms %s for %r (evidence %r)", dropped, text, r.evidence)
+        log.warning("nlu: dropped unverified emergency symptoms %s (%d chars said, %d chars evidence)",
+                    dropped, len(text), len(r.evidence or ""))  # no patient words in logs
     return list(dict.fromkeys([*fixed, *kept]))
 
 

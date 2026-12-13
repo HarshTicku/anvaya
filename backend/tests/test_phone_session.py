@@ -288,3 +288,32 @@ def test_noise_during_the_goodbye_does_not_cut_it_off(client, env, monkeypatch):
             pass
     assert "clear" not in after                      # "clear" makes Twilio drop the rest of the goodbye
     assert env.hung == [CALL_SID]
+
+
+def test_hello_said_before_the_greeting_started_is_ignored(client, env, monkeypatch):
+    """Twilio queues the patient's "Hello?" while the greeting is prepared; it must not count as an answer
+    (or barge in on the greeting). Only audio stamped after the greeting began is heard."""
+    import time as _t
+    monkeypatch.setattr(turns, "start_call_turn",
+                        lambda db, call, tts_format="wav": (_t.sleep(1.0), turn("Namaste"))[1])
+    runs = []
+    monkeypatch.setattr(turns, "run_turn", lambda db, call, tts_format="wav", **kw: (runs.append(kw), turn("Dawa li?"))[1])
+
+    def stamped(loud, ms):
+        return json.dumps({"event": "media", "streamSid": SID,
+                           "media": {"payload": _frame(loud), "timestamp": str(ms)}})
+    with client.websocket_connect("/twilio/stream") as ws:
+        ws.send_text(start_msg(env.call_id))
+        for i in range(40):  # "Hello? Haan bolo" (0.8 s) while the greeting was being prepared
+            ws.send_text(stamped(True, i * 20))
+        read_until_mark(ws, "line-1")
+        ws.send_text(json.dumps({"event": "mark", "mark": {"name": "line-1"}}))
+        base = 10_000
+        for i in range(50):   # the real answer, after the greeting
+            ws.send_text(stamped(True, base + i * 20))
+        for i in range(100):
+            ws.send_text(stamped(False, base + 1000 + i * 20))
+        seen = read_until_mark(ws, "line-2")
+        ws.send_text(json.dumps({"event": "stop"}))
+    assert not any(m["event"] == "clear" for m in seen)
+    assert len(runs) == 1 and runs[0].get("event") is None

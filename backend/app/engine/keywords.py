@@ -245,33 +245,43 @@ def detect_slot(text: str) -> str | None:
 
 
 READING_MIN = {"sugar": 30, "bp": 50}  # below this a number is a tablet count, not a reading
+# ...unless it is the very next word ("sugar 25 aaya"): a dangerously low sugar must not pass as a tablet count.
+# A tablet word nearby still makes it a count ("sugar 20 goli bachi hai" is 20 tablets left).
+SUGAR_MIN_ADJACENT = 15
+TABLET_COUNT_WORDS = locales.words("tablet_count")
 
 
-def _reading_after(t: str, words, lang: str = "hi") -> float | None:
+def _reading_after(t: str, words, lang: str = "hi") -> tuple[float, bool] | None:
+    """The first number in the 5 words after a reading word, and whether it came straight after it with no
+    tablet word in those 5 words."""
     toks = t.split()
     for i in range(len(toks)):
         for w in words:
             wt = w.split()
             if toks[i:i + len(wt)] == wt:
-                window = " ".join(toks[i + len(wt): i + len(wt) + 5])
-                v = parse_number(window, lang, pick="first")
+                after = toks[i + len(wt): i + len(wt) + 5]
+                v = parse_number(" ".join(after), lang, pick="first")
                 if v is not None:
-                    return v
+                    adjacent = bool(after) and parse_number(after[0], lang) == v
+                    return v, adjacent and not _has(" ".join(after), TABLET_COUNT_WORDS)
     return None
 
 
 def reading_out_of_limits(text: str, value: float | None, limits: dict) -> str | None:
-    """Only a plausible number spoken right after 'sugar'/'BP' counts as a reading."""
-    t = norm(text)
+    """Only a plausible number spoken right after 'sugar'/'BP' counts as a reading. "180/110" is read as
+    systolic 180 (speech-to-text often writes BP with a slash)."""
+    t = re.sub(r"(\d)\s*/\s*(\d)", r"\1 / \2", norm(text))
     if _has(t, SUGAR_WORDS):
-        v = _reading_after(t, SUGAR_WORDS)
-        if v is not None and v >= READING_MIN["sugar"]:
+        found = _reading_after(t, SUGAR_WORDS)
+        v, adjacent = found if found else (None, False)
+        if v is not None and (v >= READING_MIN["sugar"] or (adjacent and v >= SUGAR_MIN_ADJACENT)):
             if v > limits.get("sugar_max", 250):
                 return "sugar_high"
             if v < limits.get("sugar_min", 70):
                 return "sugar_low"
     if _has(t, BP_WORDS):
-        v = _reading_after(t, BP_WORDS)
+        found = _reading_after(t, BP_WORDS)
+        v = found[0] if found else None
         if v is not None and v >= READING_MIN["bp"]:
             if v > limits.get("bp_sys_max", 160):
                 return "bp_high"

@@ -27,12 +27,18 @@ def e164(phone: str) -> str | None:
     digits = s[1:] if s.startswith("+") else s
     if not s.startswith("+") or not digits.isdigit() or not 10 <= len(digits) <= 15:
         return None
+    allowed = [x.strip() for x in (settings.allowed_dial_prefixes or "").split(",") if x.strip()]
+    if allowed and not any(s.startswith(a) for a in allowed):
+        log.warning("refusing to dial a number outside ALLOWED_DIAL_PREFIXES (%s)", ",".join(allowed))
+        return None
     return s
 
 
 def _client():
+    from twilio.http.http_client import TwilioHttpClient
     from twilio.rest import Client
-    return Client(settings.twilio_api_key_sid, settings.twilio_api_key_secret, settings.twilio_account_sid)
+    return Client(settings.twilio_api_key_sid, settings.twilio_api_key_secret, settings.twilio_account_sid,
+                  http_client=TwilioHttpClient(timeout=settings.twilio_http_timeout_s))
 
 
 def _base() -> str:

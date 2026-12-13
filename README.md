@@ -7,8 +7,8 @@ first request after ~15 idle minutes can take ~50 s while it wakes. Use Chrome a
 Anvaya **calls elderly patients in their own language** (Hindi, Tamil, Marathi, English), checks each medicine
 **by name and appearance** ("Metformin, safed gol goli, le li?"), records why doses were missed, symptoms,
 sleep and appetite, and pill stock, and **alerts their family the same day**. Before an appointment it produces a
-one-page **doctor report**. Patients only speak: no app, no typing. In this prototype the phone call is simulated
-in the browser.
+one-page **doctor report**. Patients only speak: no app, no typing. The call rings a real phone through Twilio, or
+runs in the browser when Twilio is not set up.
 
 > Built for the Scaler × Wispr Flow hackathon — *Build for the way India talks.*
 > Speech runs on **Sarvam AI** (built for Indian languages and accents): speech-to-text and Anvaya's voice.
@@ -89,14 +89,14 @@ Call script: greeting → each medicine due now (name + look) → reason if miss
 → sleep → appetite (one follow-up only if not fine) → stock count when under 5 days left (number read back) → summary read-back → "next call at 8 pm".
 
 **Scheduled calls.** Each patient has a morning and evening call time (editable). At that time the patient's
-phone rings by itself (no cron: the schedule is evaluated whenever the phone or dashboard polls). An unanswered
+phone rings by itself (a scheduler loop on the API checks every 15 s; one instance dials, under a Postgres advisory lock). An unanswered
 ring times out after 2 minutes → retry at +15, then +30 minutes → after 3 misses the family is alerted. The
 dashboard shows each patient's **Treatment** (medicines, dose, purpose, when, how they look), the **doctor's
 instructions** from the last visit, and the **next call**. Medicines, conditions, instructions, call times and
 sugar/BP alert limits are edited under **Schedule & medicines**.
 
 Safety and failure handling built in:
-- **Red flags** (chest pain, breathlessness, fainting, confusion, blood in cough, or a spoken sugar/BP reading outside caregiver limits): fixed safety line, "call 108", instant URGENT alert, call ends.
+- **Red flags** (chest pain, breathlessness, fainting, confusion, blood in cough, or a spoken sugar/BP reading outside caregiver limits): one confirming question ("is it happening right now?"); on yes or silence, fixed safety line, "call 108", URGENT alert (WhatsApp and a call to the family when Twilio is set up), call ends.
 - **Low confidence (< 0.6)**: asks once more, more simply ("Sirf haan ya na boliye"); still unclear → saved as *unclear* and the family is told. Never guesses.
 - **Corrections** ("nahi nahi, metformin nahi li") overwrite the earlier answer and read it back.
 - **Barge-in**: Anvaya stops talking when the patient speaks. **8 s silence** → "Aap sun rahe hain?"; twice → polite goodbye and retry.
@@ -115,17 +115,17 @@ Safety and failure handling built in:
 
 1. Open **Family dashboard** — Kamla Sharma (Hindi, Indore; son Rohan in Pune) and Lakshmi Iyer (Tamil, Madurai). Note the low-stock Amlodipine and last week's side-effect misses.
 2. Click **📞 Ring now** for Kamla, open **Their phone**, press **Accept**.
-3. Speak: "Haan bolo" → "Haan le li" (Metformin) → "Nahi li" (Amlodipine) → "Chakkar aata hai isse" → "Do din se" → "Haan le li" (Thyroxine) → "Theek" → "Theek" → "Chaar" → "Haan" → "Haan".
-   (Amlodipine has 4 tablets left. Say "Das" instead to show the pill-count check: the family gets "10 left, but 4 expected".)
+3. Speak: "Haan bolo" → "Haan le li" (Metformin) → "Nahi li" (Amlodipine) → "Chakkar aata hai isse" → "Do din se" → "Haan le li" (Thyroxine) → "Theek" → "Theek" (call ends).
+   (Amlodipine has 4 tablets left, so the family gets a low-stock alert.)
 4. Back on the dashboard: today's statuses, the side-effect reason, updated stock forecast, and **Patterns to watch** ("Amlodipine skipped 4 times because of dizziness").
-5. On Lakshmi's phone press **Call Anvaya** and say (Tamil) "மூச்சு வாங்குது" → URGENT alert appears on the dashboard within 5 s.
+5. On Lakshmi's phone press **Call Anvaya** and say (Tamil) "மூச்சு வாங்குது", then "ஆமா" to the confirming question → URGENT alert appears on the dashboard within 5 s.
 6. Open **Doctor report** → print.
 
 ## Development
 
 ```bash
 cd backend && uv venv -p 3.12 .venv && uv pip install -p .venv -r requirements.txt
-.venv/bin/pytest -q                                   # ~230 tests, a few seconds, no API keys or credits used
+.venv/bin/pytest -q                                   # ~430 tests, a few seconds, no API keys or credits used
 .venv/bin/uvicorn app.main:app --reload               # uses SQLite locally unless DATABASE_URL is set
 cd ../frontend && npm install && npm run dev
 ```
@@ -143,7 +143,8 @@ cd backend
 
 ## Known limitations (prototype)
 
-- Calls are simulated in the browser; production would dial real numbers through a telephony provider (e.g. Exotel).
+- Real phone calls go through Twilio (see above); without Twilio settings the call runs in the browser. Dialling is limited to `ALLOWED_DIAL_PREFIXES` (default `+91`).
+- No login on the API yet: anyone with the URL can read the demo patients. Production adds per-family auth, rate limits and an audio retention policy (see `docs/review/2026-12-13-finale-review.md`).
 - No login: the dashboard is a single demo family.
 - Turn-based audio (~2–3 s per turn), not streaming.
 - Marathi and English work but are less tested than Hindi and Tamil.
