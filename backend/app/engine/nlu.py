@@ -26,6 +26,9 @@ EXPECT_HELP = {
     "reason": "Patient explains why a dose was missed. intent: reason. reason: forgot | side_effect | ran_out | felt_fine | other. Put side-effect symptoms in symptoms (English, snake_case e.g. dizziness, nausea).",
     "since": "Patient says since when a symptom started. intent: reason. Put the duration in short English in extra (e.g. '2 days').",
     "wellbeing": "Patient describes sleep/appetite/energy. intent: wellbeing. wellbeing_ok: true if fine, false otherwise. Add symptoms if any.",
+    "followup": ("Anvaya asked how a problem the patient reported earlier is now. intent: wellbeing. wellbeing_ok: true ONLY "
+                 "if it is gone or clearly better ('ab theek hai', 'thoda kam hai', 'chala gaya'); false if it is the same, "
+                 "worse or still there ('waisa hi hai', 'abhi bhi', 'badh gaya'). List any symptoms they mention."),
     "number": "Patient says a count of tablets. intent: number, value = the number. If they say they don't know / can't count / will check later, intent dont_know. If you can't tell, intent unclear.",
     "concern": ("Patient describes a health concern. intent: concern (or no if they have nothing more to say). List symptoms in English snake_case. "
                 "If they talk about taking or missing their medicine ('dawa kha li', 'aaj dawai nahi li'), that is not off_topic: "
@@ -58,7 +61,7 @@ Rules:
 """
 
 
-ACK_EXPECT = {"reason", "wellbeing", "concern"}
+ACK_EXPECT = {"reason", "wellbeing", "followup", "concern"}
 ACK_SCRIPT = {"hi": "Roman-script Hindi (Hinglish), e.g. 'Achha, aaj bhookh kam lagi.'",
               "mr": "Roman-script Marathi, e.g. 'Achha, aaj bhook kami laagli.'",
               "ta": "Tamil script, e.g. 'சரி, இன்னைக்கு பசி கம்மியா இருக்கு.'",

@@ -41,8 +41,10 @@ LINES: dict[str, dict[str, tuple[str, str]]] = {
         "noted": ("Ji, samajh gayi.", "I understand."),
         "health_only": ("Ji. Main sehat aur dawai ki baat ke liye hoon. Sehat ki koi baat batani hai?", "I'm here for your health and medicines. Anything about your health?"),
         "hold_on": ("Ji, main ruki hoon. Aaram se.", "Of course, I'll wait. Take your time."),
-        "checkin_ack": ("Achha ji. Ek-ek karke dawai pooch leti hoon.", "Alright. Let me ask about each medicine."),
-        "checkin_before_bye": ("Achha ji. Jaane se pehle, aaj ki dawai bhi pooch leti hoon.", "Alright. Before you go, let me ask about today's medicines."),
+        "greeting_inbound_meds": ("Namaste {honorific}, main Anvaya. Pehle aaj ki dawai pooch leti hoon, phir aapki baat sunti hoon.", "Hello {honorific}, I'm Anvaya. Let me first ask about today's medicines, then I'll listen to you."),
+        "followup_ask": ("{when} aapne {what} ki baat batayi thi. Ab kaisa hai?", "{when_en} you mentioned {what_en}. How is it now?"),
+        "ack_followup_better": ("Yeh sunke achha laga.", "Good to hear that."),
+        "ack_followup_same": ("Achha, abhi bhi hai. Main aapke {relation_word} ko bata dungi.", "I see, it's still there. I'll let your {relation_en} know."),
         "ack_poor_sleep": ("Achha, neend theek se nahi hui, samajh sakti hoon.", "I see, you didn't sleep well."),
         "ack_low_appetite": ("Achha, bhookh kam lag rahi hai, samajh sakti hoon.", "I see, your appetite is low."),
         "ack_forgot": ("Achha, bhool gaye the, koi baat nahi.", "I see, you forgot. That's alright."),
@@ -88,8 +90,10 @@ LINES: dict[str, dict[str, tuple[str, str]]] = {
         "noted": ("சரிங்க, புரிஞ்சுது.", "I understand."),
         "health_only": ("சரிங்க. நான் உடல்நலம், மாத்திரை விஷயத்துக்காக தான். உடம்பு பத்தி ஏதாவது சொல்லணுமா?", "I'm here for your health and medicines. Anything about your health?"),
         "hold_on": ("சரிங்க, காத்திருக்கேன். மெதுவா வாங்க.", "Of course, I'll wait. Take your time."),
-        "checkin_ack": ("சரிங்க. ஒவ்வொரு மாத்திரையா கேக்கறேன்.", "Alright. Let me ask about each medicine."),
-        "checkin_before_bye": ("சரிங்க. போறதுக்கு முன்னாடி, இன்னைக்கு மாத்திரை பத்தி கேக்கறேன்.", "Alright. Before you go, let me ask about today's medicines."),
+        "greeting_inbound_meds": ("வணக்கம் {honorific}, நான் அன்வயா. முதல்ல இன்னைக்கு மாத்திரை பத்தி கேக்கறேன், அப்புறம் நீங்க சொல்றதை கேக்கறேன்.", "Hello {honorific}, I'm Anvaya. Let me first ask about today's medicines, then I'll listen to you."),
+        "followup_ask": ("{when} {what} பத்தி சொன்னீங்க. இப்போ எப்படி இருக்கு?", "{when_en} you mentioned {what_en}. How is it now?"),
+        "ack_followup_better": ("கேக்க சந்தோஷமா இருக்கு.", "Good to hear that."),
+        "ack_followup_same": ("சரி, இன்னும் இருக்கு. உங்க {relation_word} சொல்லிடுறேன்.", "I see, it's still there. I'll let your {relation_en} know."),
         "ack_poor_sleep": ("சரி, தூக்கம் சரியா வரலை, புரியுது.", "I see, you didn't sleep well."),
         "ack_low_appetite": ("சரி, பசி கம்மியா இருக்கு, புரியுது.", "I see, your appetite is low."),
         "ack_forgot": ("சரி, மறந்துட்டீங்க, பரவாயில்லை.", "I see, you forgot. That's alright."),
@@ -133,8 +137,10 @@ LINES: dict[str, dict[str, tuple[str, str]]] = {
         "noted": ("Bara, samajla.", "I understand."),
         "health_only": ("Bara. Mi tabyet aani aushadhansathi aahe. Tabyetibaddal kahi sangaycha aahe ka?", "I'm here for your health and medicines. Anything about your health?"),
         "hold_on": ("Ho, mi thambte. Aaramat.", "Of course, I'll wait. Take your time."),
-        "checkin_ack": ("Bara. Ek-ek aushadh vicharte.", "Alright. Let me ask about each medicine."),
-        "checkin_before_bye": ("Bara. Janyaadhi, aajchi aushadha pan vicharte.", "Alright. Before you go, let me ask about today's medicines."),
+        "greeting_inbound_meds": ("Namaskar {honorific}, mi Anvaya. Aadhi aajchi aushadha vicharte, mag tumcha aikte.", "Hello {honorific}, I'm Anvaya. Let me first ask about today's medicines, then I'll listen to you."),
+        "followup_ask": ("{when} tumhi {what} baddal sangitla hota. Aata kasa vatatay?", "{when_en} you mentioned {what_en}. How is it now?"),
+        "ack_followup_better": ("He aikun bara vatla.", "Good to hear that."),
+        "ack_followup_same": ("Bara, ajun aahe. Mi tumchya {relation_word} sangte.", "I see, it's still there. I'll let your {relation_en} know."),
         "ack_poor_sleep": ("Bara, jhop nit nahi jhali, samajla.", "I see, you didn't sleep well."),
         "ack_low_appetite": ("Bara, bhook kami aahe, samajla.", "I see, your appetite is low."),
         "ack_forgot": ("Bara, visarlat, harkat nahi.", "I see, you forgot. That's alright."),
@@ -178,8 +184,10 @@ LINES: dict[str, dict[str, tuple[str, str]]] = {
         "noted": ("I see, thank you for telling me.", "I understand."),
         "health_only": ("I see. I'm here for your health and medicines. Is there anything about your health?", "I'm here for your health and medicines. Anything about your health?"),
         "hold_on": ("Of course, I'll wait. Take your time.", "Of course, I'll wait. Take your time."),
-        "checkin_ack": ("Alright. Let me ask about each medicine.", "Alright. Let me ask about each medicine."),
-        "checkin_before_bye": ("Alright. Before you go, let me ask about today's medicines.", "Alright. Before you go, let me ask about today's medicines."),
+        "greeting_inbound_meds": ("Hello {honorific}, I'm Anvaya. Let me first ask about today's medicines, then I'll listen to you.", "Hello {honorific}, I'm Anvaya. Let me first ask about today's medicines, then I'll listen to you."),
+        "followup_ask": ("{when} you mentioned {what}. How is it now?", "{when_en} you mentioned {what_en}. How is it now?"),
+        "ack_followup_better": ("Good to hear that.", "Good to hear that."),
+        "ack_followup_same": ("I see, it's still there. I'll let your {relation_word} know.", "I see, it's still there. I'll let your {relation_en} know."),
         "ack_poor_sleep": ("I see, you didn't sleep well.", "I see, you didn't sleep well."),
         "ack_low_appetite": ("I see, your appetite is low.", "I see, your appetite is low."),
         "ack_forgot": ("I see, you forgot. That's alright.", "I see, you forgot. That's alright."),
@@ -259,3 +267,34 @@ def close_time_words(lang: str, slot: str, hhmm: str) -> tuple[str, str]:
     if lang != "en":  # starts a sentence in hi/mr ("Shaam 8 baje phir baat karenge")
         words = words[:1].upper() + words[1:]
     return words, en
+
+
+# Follow-up on a problem she reported before: "Kal aapne chakkar ki baat batayi thi. Ab kaisa hai?"
+FOLLOWUP_WHEN = {  # reported today, 1 day ago, 2 days ago, earlier
+    "hi": ["Aaj", "Kal", "Parson", "Pichhli baar"],
+    "ta": ["இன்னைக்கு", "நேத்து", "முந்தாநாள்", "போன தடவை"],
+    "mr": ["Aaj", "Kaal", "Parva", "Maagchya veli"],
+    "en": ["Earlier today", "Yesterday", "The day before yesterday", "Last time"],
+}
+FOLLOWUP_WHAT = {
+    "hi": {"dizziness": "chakkar", "nausea": "ji machlane", "headache": "sir dard", "stomach_pain": "pet dard",
+           "knee_pain": "ghutne ke dard", "back_pain": "kamar dard", "breathlessness": "saans phoolne",
+           "chest_pain": "seene mein dard", "side_effect": "dawai se takleef", "": "tabiyat"},
+    "ta": {"dizziness": "தலைசுற்றல்", "nausea": "குமட்டல்", "headache": "தலைவலி", "stomach_pain": "வயிற்று வலி",
+           "knee_pain": "முட்டி வலி", "back_pain": "முதுகு வலி", "breathlessness": "மூச்சு வாங்குறது",
+           "chest_pain": "நெஞ்சு வலி", "side_effect": "மாத்திரை பிரச்சனை", "": "உடம்பு"},
+    "mr": {"dizziness": "chakkar", "nausea": "malmal", "headache": "doke dukhi", "stomach_pain": "pot dukhi",
+           "knee_pain": "gudghe dukhi", "back_pain": "kambar dukhi", "breathlessness": "dham lagne",
+           "chest_pain": "chhatit dukhne", "side_effect": "aushadhacha tras", "": "tabyet"},
+    "en": {"dizziness": "feeling dizzy", "nausea": "nausea", "headache": "a headache", "stomach_pain": "stomach pain",
+           "knee_pain": "knee pain", "back_pain": "back pain", "breathlessness": "shortness of breath",
+           "chest_pain": "chest pain", "side_effect": "a problem with a medicine", "": "not feeling well"},
+}
+
+
+def followup_words(lang: str, name: str, days_ago: int) -> dict:
+    when = FOLLOWUP_WHEN.get(lang, FOLLOWUP_WHEN["en"])
+    what = FOLLOWUP_WHAT.get(lang, FOLLOWUP_WHAT["en"])
+    i = min(max(days_ago, 0), 3)
+    return {"when": when[i], "what": what.get(name, what[""]),
+            "when_en": FOLLOWUP_WHEN["en"][i], "what_en": FOLLOWUP_WHAT["en"].get(name, FOLLOWUP_WHAT["en"][""])}

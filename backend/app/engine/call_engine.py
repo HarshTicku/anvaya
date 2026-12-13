@@ -8,6 +8,7 @@ State (call.state):
   pending_number: int|None, symptom_id: int|None
 """
 import copy
+from datetime import timedelta
 
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -25,11 +26,12 @@ RED_FLAG_NAMES = set(kw.RED_FLAGS)
 EXPECT = {"greeting": "yes_no", "dose": "dose", "reason": "reason", "since": "since",
           "wellbeing_sleep": "wellbeing", "wellbeing_appetite": "wellbeing", "wellbeing_followup": "concern",
           "stock": "number", "stock_confirm": "confirm",
-          "greeting_inbound": "concern", "anything_else": "concern"}
+          "greeting_inbound": "concern", "anything_else": "concern", "symptom_followup": "followup"}
 VAGUE_WORDS = 4  # a bad sleep/appetite answer this short ("kharab thi") gets one follow-up question
 # Steps whose answer is free text about how they feel: a remark there is the answer, not a side note.
 FREE_TEXT_STEPS = {"reason", "since", "wellbeing_sleep", "wellbeing_appetite", "wellbeing_followup",
-                   "greeting_inbound", "anything_else"}
+                   "greeting_inbound", "anything_else", "symptom_followup"}
+FOLLOWUP_DAYS = 3  # a problem reported within this many days gets "Ab kaisa hai?" on the next call
 RED_FLAG_EN = {"chest_pain": "chest pain", "breathlessness": "breathlessness", "fainting": "fainting",
                "confusion": "confusion", "blood_in_cough": "blood in cough", "sugar_high": "high sugar reading",
                "sugar_low": "low sugar reading", "bp_high": "high BP reading", "bp_low": "low BP reading"}
@@ -53,6 +55,14 @@ class CallEngine:
         else:
             first = {"step": "greeting", "med": None}
         self.state.update(cur=first, queue=[], reask=0, silence=0, answers={}, pending_number=None, symptom_id=None)
+        if c.direction == "inbound":
+            # She called, but every call is for her medicines first: today's unanswered doses, then the follow-ups,
+            # then whatever she wanted to tell us. (Nothing due, or all answered: straight to "Boliye, kya baat hai?")
+            q = self._build_queue(unanswered_only=True)
+            if any(x["step"] == "dose" for x in q):
+                self.state["queue"] = q + [{"step": "anything_else", "med": None}]
+                self._say("greeting_inbound_meds", honorific=self.patient.honorific)
+                return self._next()
         return self._ask()
 
     def handle(self, text: str | None, event: str = "speech", confidence: float = 1.0,
@@ -239,10 +249,6 @@ class CallEngine:
         return self._next()
 
     def _on_greeting_inbound(self, text, r: NLUResult):
-        if self._about_medicine(r):          # "dawa kha li aaj ki": she called about her medicines
-            t = self._start_checkin(r, "checkin_ack")
-            if t:
-                return t
         return self._concern(text, r)
 
     def _not_health(self) -> TurnOut:
@@ -251,43 +257,32 @@ class CallEngine:
 
     def _on_anything_else(self, text, r: NLUResult):
         if r.intent == "no":
-            # nothing more to say: before goodbye, cover today's doses she hasn't told us about yet
-            return self._start_checkin(r, "checkin_before_bye") or self._end("concern_recorded", outcome="concern_recorded")
-        if self._about_medicine(r):
-            t = self._start_checkin(r, "checkin_ack")
-            if t:
-                return t
+            return self._close()
         return self._concern(text, r)
 
-    # --- a patient-initiated call still covers the app's job: today's doses ---------------------------
-    @staticmethod
-    def _about_medicine(r: NLUResult) -> bool:
-        return (r.intent in ("taken", "not_taken", "partial", "pending", "correction") or r.medicine_id is not None
-                or r.extra_topic == "medicine")
+    # --- follow-up on a problem she reported in the last few days ----------------------------------
+    def _followup_step(self) -> dict | None:
+        since = clock.now() - timedelta(days=FOLLOWUP_DAYS)
+        s = (self.db.query(Symptom)
+             .filter(Symptom.patient_id == self.patient.id, Symptom.created_at >= since,
+                     Symptom.kind.in_(("side_effect", "concern")),
+                     (Symptom.call_id.is_(None)) | (Symptom.call_id != self.call.id))
+             .order_by(Symptom.created_at.desc()).first())
+        return {"step": "symptom_followup", "med": None, "sym": s.id} if s else None
 
-    def _checkin_queue(self) -> list[dict]:
-        """Doses due in this call's slot with no answer yet today (+ a pill count for those running low)."""
-        if self.state.get("checked_in") or not self.call.slot:
-            return []
-        meds = [m for m in self._due_meds()
-                if not ((ev := self._event(m.id, self.call.slot)) and ev.status in ("taken", "missed", "partial"))]
-        return ([{"step": "dose", "med": m.id} for m in meds]
-                + [{"step": "stock", "med": m.id} for m in meds if stock.days_left(m) < stock.LOW_DAYS])
-
-    def _start_checkin(self, r: NLUResult, bridge: str) -> TurnOut | None:
-        q = self._checkin_queue()
-        if not q:
-            return None
-        self.state["checked_in"] = True
-        if r.medicine_id and r.status in ("taken", "missed", "partial", "pending") and \
-                any(x["step"] == "dose" and x["med"] == r.medicine_id for x in q):
-            # she named one ("Metformin le li"): record it and don't ask about it again
-            self._save_dose(self._med(r.medicine_id), r.status)
-            q = [x for x in q if not (x["step"] == "dose" and x["med"] == r.medicine_id)]
-            if not q:
-                return self._end("concern_recorded", outcome="concern_recorded")
-        self.state["queue"] = q
-        self._say(bridge)
+    def _on_symptom_followup(self, text, r: NLUResult):
+        s = self.db.get(Symptom, self.state["cur"].get("sym"))
+        other = [x for x in r.symptoms if x not in RED_FLAG_NAMES]
+        if r.wellbeing_ok is True and not other:
+            self._ack(r, fallback="ack_followup_better")
+            return self._next()
+        # same, worse, or not clearly better: count it again and tell the family
+        name = s.name if s and s.name != "concern" else (other[0] if other else "concern")
+        self._symptom(name, s.kind if s else "concern", text, r.translation_en)
+        when = f" (first reported {s.created_at:%d %b})" if s else ""
+        self._alert("normal", "concern", f"Follow-up: {name.replace('_', ' ')}{when} is not better. "
+                                         f"Patient said: \"{r.translation_en or text}\"")
+        self._say("ack_followup_same")
         return self._next()
 
     def _concern(self, text, r: NLUResult):
@@ -359,10 +354,15 @@ class CallEngine:
                   status_en=T.STATUS_WORD["en"][status])
 
     # ------------------------------------------------------------------ flow helpers
-    def _build_queue(self) -> list[dict]:
+    def _build_queue(self, unanswered_only: bool = False) -> list[dict]:
         meds = self._due_meds()
+        if unanswered_only:  # a call she started: skip doses she already answered today
+            meds = [m for m in meds if not ((ev := self._event(m.id, self.call.slot)) and ev.status in ("taken", "missed", "partial"))]
         q = [{"step": "dose", "med": m.id} for m in meds]
         if not self.state.get("recheck"):
+            fu = self._followup_step()
+            if fu:
+                q.append(fu)
             q += [{"step": "wellbeing_sleep", "med": None}, {"step": "wellbeing_appetite", "med": None}]
             # only medicines this call is about — asking about a morning pill in the evening confuses people
             q += [{"step": "stock", "med": m.id} for m in meds if stock.days_left(m) < stock.LOW_DAYS]
@@ -408,6 +408,12 @@ class CallEngine:
             return self._emit("ask_dose", brand=med.brand, look=med.look(self.lang), look_en=med.look_en)
         if step == "stock":
             return self._emit("ask_stock", brand=med.brand, look=med.look(self.lang), look_en=med.look_en)
+        if step == "symptom_followup":
+            s = self.db.get(Symptom, cur.get("sym"))
+            days = (clock.now().date() - s.created_at.date()).days if s else 3
+            return self._emit("followup_ask", **T.followup_words(self.lang, s.name if s else "", days))
+        if step == "anything_else" and not self.state.get("concerns"):
+            return self._emit("anything_else_q")   # end of the check-in: "Aur kuch batana hai?"
         if step == "stock_confirm":
             n = self.state["pending_number"]
             return self._emit("confirm_number", number_words=kw.number_words(n, self.lang), number=n)

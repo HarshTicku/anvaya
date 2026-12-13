@@ -184,6 +184,10 @@ def _about_current(text: str, ctx: NLUContext) -> str | None:
     return ", ".join(kept) if kept else None
 
 
+STILL_THERE = ["abhi bhi", "ab bhi", "waisa hi", "vaisa hi", "badh gaya", "badh gayi", "zyada ho", "still", "worse",
+               "same", "ajun", "innum", "இன்னும்"]
+
+
 def classify_keywords(text: str, ctx: NLUContext) -> NLUResult:
     t = norm(text)
     flags = detect_red_flags(text)
@@ -240,7 +244,9 @@ def classify_keywords(text: str, ctx: NLUContext) -> NLUResult:
     if ctx.expect == "since":
         return NLUResult(intent="reason", value=value, confidence=0.8, **base)
 
-    if ctx.expect == "wellbeing":
+    if ctx.expect == "followup" and _has(t, STILL_THERE):   # "abhi bhi hai", "waisa hi": not better
+        return NLUResult(intent="wellbeing", wellbeing_ok=False, confidence=0.85, **base)
+    if ctx.expect in ("wellbeing", "followup"):
         bad, ok = _find(t, WELL_BAD), _find(t, WELL_OK)
         if bad >= 0 or (syms and ok < 0):
             return NLUResult(intent="wellbeing", wellbeing_ok=False, confidence=0.85, **base)

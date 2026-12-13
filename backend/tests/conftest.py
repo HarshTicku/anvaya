@@ -26,6 +26,17 @@ from app.db import Base, get_db
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "real_nlu: use the real LLM chain (mocked providers) instead of the offline fake")
+    config.addinivalue_line("markers", "followup: keep the \"Kal aapne ... batayi thi. Ab kaisa hai?\" question on")
+
+
+@pytest.fixture(autouse=True)
+def no_followup(request, monkeypatch):
+    """The seed has Kamla's dizziness from yesterday, so every seeded call now asks how it is. Flow tests that script
+    answers for other questions run without that question; tests marked `followup` (test_live_voice.py) keep it."""
+    if request.node.get_closest_marker("followup"):
+        return
+    from app.engine.call_engine import CallEngine
+    monkeypatch.setattr(CallEngine, "_followup_step", lambda self: None)
 
 
 @pytest.fixture(autouse=True)
