@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { useApp } from "@/lib/store";
 import PetalVoice from "@/components/voice/PetalVoice";
+import ThemeToggle from "@/components/ThemeToggle";
 
 type Item = { href: string; label: string; icon: JSX.Element; badge?: "alerts" };
 
@@ -68,63 +69,132 @@ export function Logo({ className = "" }: { className?: string }) {
   );
 }
 
+/** Alert count on a nav icon: red when something urgent is open. */
+function Count({ n, red, ring }: { n: number; red: boolean; ring: string }) {
+  return (
+    <AnimatePresence>
+      {n > 0 && (
+        <motion.span key={n} initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}
+          className={`absolute -right-2.5 -top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10px] font-bold tabular-nums text-white ring-2 ${ring} ${red ? "bg-red-500" : "bg-ink"}`}>
+          {n}
+        </motion.span>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function AskButton({ compact = false }: { compact?: boolean }) {
+  const { ask } = useApp();
+  return (
+    <button onClick={() => ask()} title="Ask Anvaya (⌘K)" aria-label="Ask Anvaya"
+      className="group flex shrink-0 flex-col items-center gap-1">
+      <span className={`relative grid place-items-center rounded-full bg-ink shadow-lift ring-4 ring-white/25 transition-transform group-hover:scale-110 group-active:scale-95 dark:ring-brand/15 ${compact ? "h-10 w-10" : "h-12 w-12"}`}>
+        <PetalVoice state="idle" size={compact ? 34 : 42} />
+        {!compact && <span className="absolute -right-1 -top-1 grid h-[18px] place-items-center rounded-full bg-white px-1 text-[9px] font-extrabold text-ink shadow-soft">⌘K</span>}
+      </span>
+      {!compact && <span className="text-[10.5px] font-bold text-ink dark:text-white/80">Ask</span>}
+    </button>
+  );
+}
+
+/** Lime rail on the left (desktop); on phones a slim top bar plus a bottom tab bar within thumb reach.
+ *  By day: ink icons on lime (white-on-lime failed contrast). By night: a dark rail where lime is the light. */
 export default function Sidebar() {
   const path = usePathname();
-  const { alerts, offline, ask } = useApp();
+  const { alerts, offline } = useApp();
   const open = alerts.filter((a) => !a.acknowledged_at);
   const red = open.some((a) => a.priority === "red");
+  const rail = "theme-follow bg-gradient-to-b from-brand-300 via-brand to-brand-500 dark:bg-none dark:bg-[#0d1410]";
+
+  const status = (
+    <span className="flex items-center gap-1.5" title={offline ? "Can't reach the API" : "Refreshes every 5 seconds"}>
+      <span className="relative flex h-2.5 w-2.5">
+        {!offline && <span className="absolute inset-0 animate-ping2 rounded-full bg-ink/60 dark:bg-brand" />}
+        <span className={`relative h-2.5 w-2.5 rounded-full ${offline ? "bg-red-500" : "bg-ink/80 dark:bg-brand"}`} />
+      </span>
+      <span className="text-[10px] font-semibold text-ink/70 dark:text-white/55">{offline ? "Offline" : "Live"}</span>
+    </span>
+  );
+
   return (
-    <nav className="no-print flex shrink-0 flex-row items-center justify-between gap-2 overflow-x-auto bg-gradient-to-b from-brand-300 via-brand to-brand-500 px-3 py-2 lg:h-full lg:w-[92px] lg:flex-col lg:justify-start lg:overflow-visible lg:px-0 lg:py-6">
-      <Link href="/home" className="grid h-12 w-12 shrink-0 place-items-center text-white transition-transform hover:rotate-45" title="Anvaya">
-        <Logo />
-      </Link>
-      <ul className="flex flex-row gap-1 lg:mt-8 lg:w-full lg:flex-col lg:gap-1.5">
-        {ITEMS.map((it) => {
-          const active = path?.startsWith(it.href);
-          const count = it.badge === "alerts" ? open.length : 0;
-          return (
-            <li key={it.href} className="relative lg:w-full">
-              <Link href={it.href} className="group relative flex flex-col items-center gap-1 px-3 py-2 lg:py-2.5" aria-current={active ? "page" : undefined}>
-                {active && (
-                  <motion.span layoutId="nav-active" transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                    className="absolute inset-0 rounded-2xl bg-white/25 lg:inset-y-0 lg:left-2 lg:right-0 lg:rounded-l-2xl lg:rounded-r-none lg:bg-white/30" />
-                )}
-                {active && (
-                  <motion.span layoutId="nav-bar" transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                    className="absolute right-0 top-1/2 hidden h-8 w-1 -translate-y-1/2 rounded-l-full bg-white lg:block" />
-                )}
-                <span className={`relative transition-transform group-hover:scale-110 ${active ? "text-white" : "text-white/70 group-hover:text-white"}`}>
-                  {it.icon}
-                  <AnimatePresence>
-                    {count > 0 && (
-                      <motion.span key={count} initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}
-                        className={`absolute -right-2.5 -top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10px] font-bold tabular-nums text-white ring-2 ring-brand ${red ? "bg-red-500" : "bg-ink"}`}>
-                        {count}
-                      </motion.span>
-                    )}
-                  </AnimatePresence>
-                </span>
-                <span className={`relative whitespace-nowrap text-[10.5px] font-semibold ${active ? "text-white" : "text-white/70 group-hover:text-white"}`}>{it.label}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-      <button onClick={() => ask()} title="Ask Anvaya (⌘K)" aria-label="Ask Anvaya"
-        className="group flex shrink-0 flex-col items-center gap-1 px-2 lg:mt-auto lg:mb-5">
-        <span className="relative grid h-12 w-12 place-items-center rounded-full bg-ink shadow-lift ring-4 ring-white/25 transition-transform group-hover:scale-110 group-active:scale-95">
-          <PetalVoice state="idle" size={42} />
-          <span className="absolute -right-1 -top-1 grid h-[18px] place-items-center rounded-full bg-white px-1 text-[9px] font-extrabold text-ink shadow-soft">⌘K</span>
-        </span>
-        <span className="hidden text-[10.5px] font-bold text-white lg:block">Ask</span>
-      </button>
-      <div className="hidden lg:flex lg:flex-col lg:items-center lg:gap-1.5" title={offline ? "Can't reach the API" : "Refreshes every 5 seconds"}>
-        <span className="relative flex h-2.5 w-2.5">
-          {!offline && <span className="absolute inset-0 animate-ping2 rounded-full bg-white" />}
-          <span className={`relative h-2.5 w-2.5 rounded-full ${offline ? "bg-red-500" : "bg-white"}`} />
-        </span>
-        <span className="text-[10px] font-semibold text-white/80">{offline ? "Offline" : "Live"}</span>
-      </div>
-    </nav>
+    <>
+      {/* ── desktop rail ───────────────────────────────────────────────────────────── */}
+      <nav aria-label="Main"
+        className={`no-print hidden h-full w-[92px] shrink-0 flex-col items-center py-6 lg:flex dark:border-r dark:border-white/[0.06] ${rail}`}>
+        <Link href="/home" className="grid h-12 w-12 shrink-0 place-items-center text-white transition-transform hover:rotate-45 dark:text-brand" title="Anvaya">
+          <Logo />
+        </Link>
+        <ul className="mt-8 flex w-full flex-col gap-1.5">
+          {ITEMS.map((it) => {
+            const active = !!path?.startsWith(it.href);
+            return (
+              <li key={it.href} className="relative w-full">
+                <Link href={it.href} className="group relative flex flex-col items-center gap-1 px-3 py-2.5" aria-current={active ? "page" : undefined}>
+                  {active && (
+                    <motion.span layoutId="nav-active" transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                      className="absolute inset-y-0 left-2 right-0 rounded-l-2xl bg-white/35 dark:bg-brand/[0.09]" />
+                  )}
+                  {active && (
+                    <motion.span layoutId="nav-bar" transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                      className="absolute right-0 top-1/2 h-8 w-1 -translate-y-1/2 rounded-l-full bg-ink dark:bg-brand dark:shadow-[0_0_14px_2px_rgba(143,209,79,0.6)]" />
+                  )}
+                  <span className={`relative transition-transform group-hover:scale-110 ${active ? "text-ink dark:text-brand" : "text-ink/60 group-hover:text-ink dark:text-white/45 dark:group-hover:text-white"}`}>
+                    {it.icon}
+                    {it.badge === "alerts" && <Count n={open.length} red={red} ring="ring-brand dark:ring-[#0d1410]" />}
+                  </span>
+                  <span className={`relative whitespace-nowrap text-[10.5px] font-semibold ${active ? "text-ink dark:text-white" : "text-ink/60 group-hover:text-ink dark:text-white/45 dark:group-hover:text-white"}`}>{it.label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="mt-auto flex flex-col items-center gap-5">
+          <ThemeToggle tone="onLime" label />
+          <AskButton />
+          {status}
+        </div>
+      </nav>
+
+      {/* ── phone: top bar ─────────────────────────────────────────────────────────── */}
+      <header className={`no-print flex items-center justify-between gap-3 px-4 py-2.5 lg:hidden ${rail} dark:border-b dark:border-white/[0.06]`}>
+        <Link href="/home" className="flex items-center gap-2 text-white dark:text-brand" title="Anvaya">
+          <Logo className="h-7 w-7 transition-transform active:rotate-45" />
+          <span className="text-[17px] font-extrabold tracking-tight text-ink dark:text-white">Anvaya</span>
+        </Link>
+        <div className="flex items-center gap-3">
+          {status}
+          <ThemeToggle tone="onLime" />
+          <AskButton compact />
+        </div>
+      </header>
+
+      {/* ── phone: bottom tab bar ──────────────────────────────────────────────────── */}
+      <nav aria-label="Main"
+        className="no-print theme-follow fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
+        <ul className="mx-auto grid max-w-lg grid-cols-6">
+          {ITEMS.map((it) => {
+            const active = !!path?.startsWith(it.href);
+            return (
+              <li key={it.href}>
+                <Link href={it.href} aria-current={active ? "page" : undefined}
+                  className="relative flex flex-col items-center gap-0.5 px-1 pb-2 pt-2.5">
+                  {active && (
+                    <motion.span layoutId="tab-active" transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                      className="absolute inset-x-2 top-0 h-[3px] rounded-b-full bg-brand-500 dark:bg-brand dark:shadow-[0_0_12px_1px_rgba(143,209,79,0.6)]" />
+                  )}
+                  <span className={`relative ${active ? "text-ink dark:text-brand" : "text-zinc-400"}`}>
+                    {it.icon}
+                    {it.badge === "alerts" && <Count n={open.length} red={red} ring="ring-white" />}
+                  </span>
+                  <span className={`w-full truncate text-center text-[10px] font-semibold ${active ? "text-ink" : "text-zinc-500"}`}>
+                    {it.label === "How it works" ? "How" : it.label}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </>
   );
 }

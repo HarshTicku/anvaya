@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/Icon";
+import ThemeToggle from "@/components/ThemeToggle";
 import { REASON_LABEL } from "@/components/StatusBadge";
 import { Logo } from "@/components/Sidebar";
 import PetalVoice from "@/components/voice/PetalVoice";
@@ -38,8 +39,8 @@ function Ring({ pct }: { pct: number }) {
   const r = 26, c = 2 * Math.PI * r;
   return (
     <svg viewBox="0 0 64 64" className="h-[64px] w-[64px] -rotate-90" aria-hidden>
-      <circle cx="32" cy="32" r={r} stroke="rgba(31,42,34,0.12)" strokeWidth="7" fill="none" />
-      <motion.circle cx="32" cy="32" r={r} stroke="#1f2a22" strokeWidth="7" fill="none" strokeLinecap="round" strokeDasharray={c}
+      <circle cx="32" cy="32" r={r} stroke="rgb(var(--c-ink) / 0.12)" strokeWidth="7" fill="none" />
+      <motion.circle cx="32" cy="32" r={r} stroke="rgb(var(--c-ink))" strokeWidth="7" fill="none" strokeLinecap="round" strokeDasharray={c}
         initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - pct / 100) }} transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }} />
     </svg>
   );
@@ -103,7 +104,7 @@ export default function ReportPage({ params }: { params: { id: string } }) {
 
   if (!r) {
     return (
-      <main className="grid min-h-screen place-items-center bg-[#f6f7f4]">
+      <main className="grid min-h-screen place-items-center bg-paper">
         <div className="flex flex-col items-center gap-4 text-[13px] text-zinc-500">
           {failed ? <>Couldn&apos;t load the report. Is the backend running?</> : <><PetalVoice state="thinking" size={72} />Preparing the report…</>}
         </div>
@@ -119,13 +120,14 @@ export default function ReportPage({ params }: { params: { id: string } }) {
   const words = listen.text.split(/\s+/).filter(Boolean);
 
   return (
-    <div className="min-h-screen bg-[#f6f7f4] pb-28 pt-5 print:bg-white print:p-0">
+    <div className="min-h-screen bg-paper pb-28 pt-5 print:bg-white print:p-0">
       {/* Toolbar */}
-      <div className="no-print sticky top-3 z-20 mx-auto mb-5 flex max-w-[210mm] items-center gap-2 rounded-full bg-white/80 p-1.5 shadow-soft ring-1 ring-black/5 backdrop-blur">
-        <Link href="/dashboard" className="inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-ink">
-          <Icon name="arrow-left" size={15} /> Dashboard
+      <div className="no-print sticky top-3 z-20 mx-3 mb-5 flex max-w-[210mm] items-center gap-1.5 rounded-full bg-white/80 p-1.5 shadow-soft ring-1 ring-line backdrop-blur sm:mx-auto sm:gap-2">
+        <Link href="/dashboard" aria-label="Back to dashboard" className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-ink sm:px-4">
+          <Icon name="arrow-left" size={15} /> <span className="hidden sm:inline">Dashboard</span>
         </Link>
-        <div className="ml-auto flex rounded-full bg-zinc-100 p-1 text-[12px] font-bold" role="group" aria-label="Language">
+        <ThemeToggle className="ml-auto" />
+        <div className="flex rounded-full bg-zinc-100 p-1 text-[12px] font-bold" role="group" aria-label="Language">
           {dashboardLanguages(languages).map(({ code: l, assistant }) => (
             <button key={l} onClick={() => listen.setLang(l)} className={`relative rounded-full px-3 py-1 ${listen.lang === l ? "text-white" : "text-zinc-500 hover:text-ink"}`}>
               {listen.lang === l && <motion.span layoutId="rep-lang" className="absolute inset-0 rounded-full bg-ink" />}
@@ -136,36 +138,38 @@ export default function ReportPage({ params }: { params: { id: string } }) {
         <button onClick={() => (listen.state === "idle" ? listen.play() : listen.stop())}
           className="group inline-flex h-10 items-center gap-2 rounded-full bg-ink pl-1.5 pr-4 text-[13px] font-bold text-white shadow-lift transition-transform hover:-translate-y-0.5">
           <PetalVoice state={listen.state === "speaking" ? "speaking" : listen.state === "loading" ? "thinking" : "idle"} size={32} />
-          {listen.state === "idle" ? "Hear the month" : "Stop"}
+          {listen.state === "idle" ? <><span className="sm:hidden">Hear</span><span className="hidden sm:inline">Hear the month</span></> : "Stop"}
         </button>
-        <button onClick={() => window.print()} className="btn-lime h-10 px-4">
-          <Icon name="printer" size={15} /> Print / PDF
+        <button onClick={() => window.print()} aria-label="Print or save as PDF" className="btn-lime h-10 px-3 sm:px-4">
+          <Icon name="printer" size={15} /> <span className="hidden sm:inline">Print / PDF</span>
         </button>
       </div>
 
       <motion.main initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="print-exact mx-auto max-w-[210mm] rounded-[30px] bg-white p-8 text-[12.5px] leading-snug text-ink shadow-soft print:max-w-none print:rounded-none print:p-0 print:shadow-none">
+        className="print-exact mx-3 max-w-[210mm] rounded-[30px] bg-white p-5 text-[12.5px] sm:mx-auto sm:p-8 leading-snug text-ink shadow-soft print:max-w-none print:rounded-none print:p-0 print:shadow-none">
 
         {/* Header band */}
-        <header className="relative overflow-hidden rounded-[24px] bg-ink px-7 py-6 text-white">
+        <header className="relative overflow-hidden rounded-[24px] bg-ink px-5 py-5 text-white sm:px-7 sm:py-6">
           <div aria-hidden className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-brand/30 blur-3xl print:hidden" />
           <div aria-hidden className="pointer-events-none absolute inset-0 [background-image:radial-gradient(rgba(255,255,255,0.07)_1px,transparent_1px)] [background-size:18px_18px] print:hidden" />
-          <div className="relative flex items-start gap-5">
+          <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.18em] text-brand">
                 <span className="grid h-6 w-6 place-items-center rounded-lg bg-brand text-ink"><Logo className="h-3.5 w-3.5" /></span>
                 Anvaya · Pre-visit report
               </div>
-              <h1 className="mt-3 text-[30px] font-extrabold leading-none tracking-tight">{r.patient.name}<span className="text-white/40">, {r.patient.age}</span></h1>
+              <h1 className="mt-3 text-[26px] font-extrabold sm:text-[30px] leading-none tracking-tight">{r.patient.name}<span className="text-white/40">, {r.patient.age}</span></h1>
               <div className="mt-1.5 text-[12.5px] text-white/60">{r.patient.city} · speaks {langName(languages, r.patient.language)} · cared for by {r.patient.caregivers.join(", ")}</div>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {r.patient.conditions.map((c) => <span key={c} className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11.5px] font-semibold">{c}</span>)}
               </div>
             </div>
-            <div className="flex shrink-0 flex-col items-end gap-2 text-right">
-              <Image src="/3d/old_woman.png" alt="" width={58} height={58} className="drop-shadow-lg" />
-              <div className="text-[11px] text-white/50">Period</div>
-              <div className="-mt-1.5 text-[13px] font-bold tabular-nums">{fmt(r.period.from)} – {fmt(r.period.to)}</div>
+            <div className="flex shrink-0 items-center gap-3 border-t border-white/10 pt-3 sm:flex-col sm:items-end sm:gap-2 sm:border-0 sm:pt-0 sm:text-right">
+              <Image src="/3d/old_woman.png" alt="" width={58} height={58} className="h-10 w-10 drop-shadow-lg sm:h-[58px] sm:w-[58px]" />
+              <div>
+                <div className="text-[11px] text-white/50">Period</div>
+                <div className="text-[13px] font-bold tabular-nums">{fmt(r.period.from)} – {fmt(r.period.to)}</div>
+              </div>
             </div>
           </div>
         </header>
@@ -177,18 +181,18 @@ export default function ReportPage({ params }: { params: { id: string } }) {
         )}
 
         {/* KPIs */}
-        <section className="mt-4 grid grid-cols-4 gap-2.5 print:break-inside-avoid">
+        <section className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 print:break-inside-avoid">
           <div className="flex items-center gap-2.5 rounded-[20px] bg-brand p-3.5 text-ink">
             <div className="relative grid place-items-center">
               <Ring pct={r.overall_pct} />
               <span className="absolute text-[14px] font-extrabold tabular-nums">{r.overall_pct}%</span>
             </div>
-            <div className="whitespace-nowrap leading-tight"><div className="text-[12.5px] font-bold">doses taken</div><div className="text-[10.5px] text-ink/60">self-reported</div></div>
+            <div className="min-w-0 leading-tight sm:whitespace-nowrap"><div className="text-[12.5px] font-bold">doses taken</div><div className="text-[10.5px] text-ink/60">self-reported</div></div>
           </div>
           {[
-            { icon: "telephone_receiver", big: `${r.calls.completed}/${r.calls.scheduled}`, label: "calls answered", cls: "bg-[#f6f7f4]" },
-            { icon: "pill", big: String(missed), label: topReason ? `doses missed · mostly ${REASON_LABEL[topReason] || human(topReason)}` : "doses missed", cls: "bg-[#f6f7f4]" },
-            { icon: "bell", big: String(r.red_flags.length), label: r.red_flags.length === 1 ? "red-flag event" : "red-flag events", cls: r.red_flags.length ? "bg-red-50 text-red-800" : "bg-[#f6f7f4]" },
+            { icon: "telephone_receiver", big: `${r.calls.completed}/${r.calls.scheduled}`, label: "calls answered", cls: "bg-paper" },
+            { icon: "pill", big: String(missed), label: topReason ? `doses missed · mostly ${REASON_LABEL[topReason] || human(topReason)}` : "doses missed", cls: "bg-paper" },
+            { icon: "bell", big: String(r.red_flags.length), label: r.red_flags.length === 1 ? "red-flag event" : "red-flag events", cls: r.red_flags.length ? "bg-red-50 text-red-800" : "bg-paper" },
           ].map((k) => (
             <div key={k.label} className={`rounded-[20px] p-3.5 ${k.cls}`}>
               <div className="flex items-start justify-between">
@@ -211,12 +215,12 @@ export default function ReportPage({ params }: { params: { id: string } }) {
             {r.adherence.map((a, i) => {
               const total = Math.max(1, a.taken + a.partial + a.missed + a.unclear);
               return (
-                <div key={a.medicine_id} className="grid grid-cols-[250px_minmax(0,1fr)_52px] items-center gap-4 rounded-2xl px-3 py-2 ring-1 ring-zinc-100">
+                <div key={a.medicine_id} className="grid grid-cols-[minmax(0,1fr)_52px] items-center gap-x-4 gap-y-2 rounded-2xl px-3 py-2 ring-1 ring-zinc-100 sm:grid-cols-[250px_minmax(0,1fr)_52px]">
                   <div className="min-w-0">
                     <div className="truncate text-[13px] font-bold">{a.brand} <span className="font-semibold text-zinc-400">{a.dose}</span></div>
                     <div className="truncate text-[11px] text-zinc-500">for {a.purpose} · {a.taken} taken · {a.partial} partial · <span className={a.missed ? "font-semibold text-red-600" : ""}>{a.missed} missed</span>{a.unclear ? ` · ${a.unclear} unclear` : ""}</div>
                   </div>
-                  <div className="flex h-3 overflow-hidden rounded-full bg-zinc-100">
+                  <div className="col-span-2 row-start-2 flex h-3 overflow-hidden rounded-full bg-zinc-100 sm:col-span-1 sm:row-start-auto">
                     {[[a.taken, "bg-brand-500"], [a.partial, "bg-amber-400"], [a.missed, "bg-red-500"], [a.unclear, "bg-zinc-300"]].map(([n, c], j) => (
                       <motion.div key={j} className={`h-full ${c}`} initial={{ width: 0 }} animate={{ width: `${((n as number) / total) * 100}%` }}
                         transition={{ duration: 0.9, delay: 0.2 + i * 0.1, ease: [0.22, 1, 0.36, 1] }} />
@@ -233,10 +237,10 @@ export default function ReportPage({ params }: { params: { id: string } }) {
         {r.insights.length > 0 && (
           <section className="mt-6 print:break-inside-avoid">
             <Title icon="brain" note={watch ? `${watch} to review · last 14 days` : "last 14 days"}>Patterns for review</Title>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {r.insights.map((i) => (
                 <div key={`${i.kind}-${i.medicine_id ?? ""}-${i.title}`}
-                  className={`rounded-2xl p-3 ${i.level === "watch" ? "bg-amber-50/70 ring-1 ring-amber-100" : "bg-[#f6f7f4]"}`}>
+                  className={`rounded-2xl p-3 ${i.level === "watch" ? "bg-amber-50/70 ring-1 ring-amber-100" : "bg-paper"}`}>
                   <div className="flex items-start gap-2">
                     <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${i.level === "watch" ? "bg-amber-500" : "bg-zinc-300"}`} />
                     <div>
@@ -250,7 +254,7 @@ export default function ReportPage({ params }: { params: { id: string } }) {
           </section>
         )}
 
-        <div className="mt-6 grid grid-cols-2 gap-6 print:break-inside-avoid">
+        <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 print:break-inside-avoid">
           <section>
             <Title icon="spiral_calendar">Why doses were missed</Title>
             {reasons.length === 0 ? <p className="text-zinc-500">No reasons recorded.</p> : (
@@ -269,12 +273,12 @@ export default function ReportPage({ params }: { params: { id: string } }) {
             )}
 
             <div className="mt-5"><Title icon="green_heart">Well-being</Title></div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {[
                 { icon: "sleeping_face", n: r.wellbeing.sleep_bad_days, t: "poor sleep" },
                 { icon: "green_salad", n: r.wellbeing.appetite_bad_days, t: "low appetite" },
               ].map((w) => (
-                <div key={w.t} className="flex items-center gap-2.5 rounded-2xl bg-[#f6f7f4] p-2.5">
+                <div key={w.t} className="flex items-center gap-2.5 rounded-2xl bg-paper p-2.5">
                   <Image src={`/3d/${w.icon}.png`} alt="" width={26} height={26} />
                   <div className="leading-tight"><b className="text-[15px] font-extrabold tabular-nums">{w.n}</b> <span className="text-zinc-500">day{w.n === 1 ? "" : "s"}</span><div className="text-[11px] text-zinc-500">{w.t}</div></div>
                 </div>
@@ -345,9 +349,9 @@ export default function ReportPage({ params }: { params: { id: string } }) {
         {r.concerns.length > 0 && (
           <section className="mt-6 print:break-inside-avoid">
             <Title icon="speaking_head">In the patient&apos;s words</Title>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {r.concerns.map((c, i) => (
-                <figure key={i} className="relative rounded-[20px] rounded-tl-md bg-[#f6f7f4] px-4 pb-3 pt-4">
+                <figure key={i} className="relative rounded-[20px] rounded-tl-md bg-paper px-4 pb-3 pt-4">
                   <span aria-hidden className="absolute -top-1 left-3 font-serif text-[40px] leading-none text-brand-500">&ldquo;</span>
                   <blockquote className="text-[13px] font-semibold leading-snug">{c.quote_en || c.quote}</blockquote>
                   <figcaption className="mt-1.5 text-[11px] text-zinc-500">

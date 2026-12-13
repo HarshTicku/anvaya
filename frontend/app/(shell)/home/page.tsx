@@ -229,7 +229,7 @@ export default function Home() {
             <motion.div key={s.title} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }}
               transition={{ delay: 0.15 + i * 0.22, duration: 0.6, ease: EASE }}
               className="group relative flex gap-4 lg:flex-col lg:items-center lg:text-center">
-              <div className="relative grid h-[88px] w-[88px] shrink-0 place-items-center rounded-full bg-white shadow-soft ring-[6px] ring-[#f6f7f4] transition duration-300 group-hover:scale-105 group-hover:shadow-glow">
+              <div className="relative grid h-[88px] w-[88px] shrink-0 place-items-center rounded-full bg-white shadow-soft ring-[6px] ring-paper transition duration-300 group-hover:scale-105 group-hover:shadow-glow">
                 <Emoji name={s.emoji} size={54} />
                 <span className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-ink text-[11px] font-bold text-brand">{i + 1}</span>
               </div>

@@ -20,6 +20,25 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Day and night themes
+
+The app has a light (day) and a dark (night) theme. It follows the device setting until someone presses the sun/moon toggle. After that, the choice is saved in `localStorage` under `anvaya-theme`.
+
+- **Colours are CSS variables.** `tailwind.config.ts` maps each colour to `rgb(var(--c-…) / <alpha-value>)`. `app/globals.css` sets the day values on `:root` and the night values on `.dark`. Because of this, ordinary classes switch theme without any `dark:` prefix. Their meanings:
+  - `bg-white`: a card surface.
+  - `bg-paper`: the page background.
+  - `bg-panel` and `bg-panel-2`: soft fills.
+  - `border-line`: a hairline border.
+  - `text-ink`: main text.
+  - The `zinc-*` scale and the 50–200 tints.
+- **Fixed colours.** Lime (`brand-300`, `brand`, `brand-500`), saturated reds and ambers, and `text-white` look the same in both themes.
+- **Always-dark pieces stay dark.** Dark cards and lime buttons keep their day colours inside them at night: `bg-ink`, `card-dark`, `btn-primary`, `btn-lime` and the call screens. To opt a dark area out by hand, add `theme-fixed`. To make an element inside such an area follow the theme, add `theme-follow`.
+- **Charts and diagrams** read `--chart-*` and `--body-base`. React Flow gets `forceColorMode` from `useTheme()` in `lib/theme.tsx`.
+- **No flash on load.** `THEME_SCRIPT` runs in `<head>` before the first paint. The switch itself is a circular reveal from the toggle, using the View Transitions API. If the browser lacks that API, or the user has reduced motion on, the theme swaps instantly.
+- **Printing** always uses the day colours.
+
+Before you merge a UI change, check it in both themes, at 390px and at 1440px.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

@@ -8,6 +8,7 @@ import {
   type Edge, type Node, type NodeProps,
 } from "@xyflow/react";
 import Icon from "@/components/Icon";
+import { useTheme } from "@/lib/theme";
 
 type Step = { title: string; sub: string; icon: string; tech: string; file: string; detail: string; dark?: boolean };
 type StepNode = Node<Step & { active?: boolean; picked?: boolean }, "step">;
@@ -118,7 +119,15 @@ function Band({ data }: NodeProps<BandNode>) {
 const nodeTypes = { step: StepCard, band: Band };
 
 /** The interactive system diagram (React Flow): tap a box for details, or play one answer through it. */
+// Edge and label colours per theme (React Flow builds arrow markers from these, so they must be plain hex).
+const FLOW = {
+  light: { edge: "#c4cbc0", label: "#6b746c", labelBg: "#f6f7f4", dots: "#d5dad2" },
+  dark: { edge: "#3a473d", label: "#9aa69b", labelBg: "#0a0f0b", dots: "#1f2922" },
+};
+
 export default function Diagram() {
+  const { theme } = useTheme();
+  const c = FLOW[theme];
   const [picked, setPicked] = useState("engine");
   const [playing, setPlaying] = useState(-1);
 
@@ -148,23 +157,23 @@ export default function Diagram() {
     return {
       id: `${a}-${b}`, source: a, target: b, sourceHandle: sh, targetHandle: th, type: "smoothstep", label,
       animated: lit || playing < 0,
-      style: { stroke: lit ? "#76bd34" : "#c4cbc0", strokeWidth: lit ? 3 : 1.6 },
-      labelStyle: { fontSize: 10.5, fontWeight: 600, fill: "#6b746c" },
-      labelBgStyle: { fill: "#f6f7f4" }, labelBgPadding: [5, 2] as [number, number], labelBgBorderRadius: 8,
-      markerEnd: { type: MarkerType.ArrowClosed, color: lit ? "#76bd34" : "#c4cbc0", width: 14, height: 14 },
+      style: { stroke: lit ? "#76bd34" : c.edge, strokeWidth: lit ? 3 : 1.6 },
+      labelStyle: { fontSize: 10.5, fontWeight: 600, fill: c.label },
+      labelBgStyle: { fill: c.labelBg }, labelBgPadding: [5, 2] as [number, number], labelBgBorderRadius: 8,
+      markerEnd: { type: MarkerType.ArrowClosed, color: lit ? "#76bd34" : c.edge, width: 14, height: 14 },
     };
-  }), [trail, playing]);
+  }), [trail, playing, c]);
 
   const s = STEPS[activeId ?? picked];
 
   return (
     <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="card relative h-[640px] min-h-0 overflow-hidden !bg-[#f6f7f4] lg:h-auto">
-          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} connectionMode={ConnectionMode.Loose}
+        <div className="card relative h-[640px] min-h-0 overflow-hidden !bg-paper lg:h-auto">
+          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} connectionMode={ConnectionMode.Loose} forceColorMode={theme}
             onNodeClick={(_, n) => { if (n.type === "step") setPicked(n.id); }}
             fitView fitViewOptions={{ padding: 0.06 }} minZoom={0.3} maxZoom={1.4}
             nodesConnectable={false} proOptions={{ hideAttribution: true }}>
-            <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} color="#d5dad2" />
+            <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} color={c.dots} />
             <Controls showInteractive={false} position="bottom-left" />
           </ReactFlow>
           <button onClick={() => setPlaying(0)} disabled={playing >= 0} className="btn-primary absolute right-4 top-4 z-10 h-10 px-5 text-[14px]">

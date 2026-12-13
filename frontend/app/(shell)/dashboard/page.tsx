@@ -104,12 +104,12 @@ export default function Dashboard() {
             <div className="text-[12px] font-semibold uppercase tracking-label text-zinc-400 tiny:hidden">Family dashboard</div>
             <div className="text-[20px] font-extrabold tracking-tight tiny:text-[18px]">{p.name.split(" ")[0]}&apos;s day at a glance</div>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             {offline && (
               <span className="chip bg-red-50 text-red-600"><span className="h-1.5 w-1.5 rounded-full bg-red-500" />Offline</span>
             )}
             <button onClick={() => ask()} title="Ask Anvaya by voice (⌘K)"
-              className="group relative flex h-11 items-center gap-2.5 overflow-hidden rounded-full bg-ink pl-1.5 pr-2 text-left text-white shadow-lift transition-transform hover:-translate-y-0.5">
+              className="group relative hidden h-11 items-center gap-2.5 overflow-hidden rounded-full bg-ink pl-1.5 pr-2 text-left text-white shadow-lift transition-transform hover:-translate-y-0.5 sm:flex">
               <span aria-hidden className="pointer-events-none absolute inset-0 -translate-x-full animate-shine bg-gradient-to-r from-transparent via-white/10 to-transparent" />
               <PetalVoice state="idle" size={34} />
               <span className="leading-tight">

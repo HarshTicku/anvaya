@@ -3,7 +3,7 @@
 // they breathe when idle, take turns moving out while speaking, open with your voice while listening and
 // spin like a loader while thinking. A ring of thin sound bars around them carries the voice level.
 import { motion } from "framer-motion";
-import type { CSSProperties } from "react";
+import { useId, type CSSProperties } from "react";
 import type { OrbState } from "./Orb";
 
 const BARS = 64;
@@ -39,6 +39,9 @@ export default function PetalVoice({ state, level = 0, size = 150, className = "
   const inner = size * 0.34;     // where the bars start
   const barMax = size * 0.14;    // longest bar
   const mark = size * 0.56;      // petal mark width (the petals fill ~65% of it)
+  // unique per instance: a shared id resolves to the first copy, and if that copy sits in a hidden
+  // (display:none) subtree, e.g. the desktop rail on a phone, the petals paint with nothing
+  const fillId = `petal-fill-${useId().replace(/:/g, "")}`;
 
   return (
     <div className={`relative grid shrink-0 place-items-center ${className}`} style={{ width: size, height: size }}>
@@ -72,7 +75,7 @@ export default function PetalVoice({ state, level = 0, size = 150, className = "
         transition={state === "thinking" ? { duration: 0.7, repeat: Infinity, ease: [0.65, 0, 0.35, 1], repeatDelay: 0.15 } : { duration: 0.4 }}>
         <svg viewBox="-6 -6 44 44" className="h-full w-full overflow-visible drop-shadow-[0_0_14px_rgba(143,209,79,0.55)]" aria-hidden>
           <defs>
-            <linearGradient id="petal-fill" x1="0" y1="0" x2="1" y2="1">
+            <linearGradient id={fillId} x1="0" y1="0" x2="1" y2="1">
               <stop offset="0" stopColor="#ecfccb" />
               <stop offset="0.45" stopColor="#b4e26f" />
               <stop offset="1" stopColor="#76bd34" />
@@ -82,7 +85,7 @@ export default function PetalVoice({ state, level = 0, size = 150, className = "
             const { out, transition } = petalMotion(state, live, p.pair);
             const along = (d: number) => (Array.isArray(out) ? out.map((v) => v * d) : out * d);
             return (
-              <motion.rect key={p.key} x={p.x} y={p.y} width={p.w} height={p.h} rx={4} fill="url(#petal-fill)"
+              <motion.rect key={p.key} x={p.x} y={p.y} width={p.w} height={p.h} rx={4} fill={`url(#${fillId})`}
                 animate={{ translateX: along(p.dx), translateY: along(p.dy) }} transition={transition} />
             );
           })}
