@@ -8,21 +8,11 @@ import { Logo } from "@/components/Sidebar";
 import AskShowcase from "@/components/home/AskShowcase";
 import PhoneCall from "@/components/home/PhoneCall";
 import { Emoji, Marquee, Reveal, RotatingWord, SpotCard, Ticker } from "@/components/home/fx";
-import { getPatients, LANG_NAME, type Patient } from "@/lib/api";
+import { getPatients, type Language, type Patient } from "@/lib/api";
+import { langName, useLanguages } from "@/lib/languages";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-// What patients actually say, in their own words. The ink ribbon underneath is what Anvaya writes down.
-const PHRASES = [
-  { t: "हाँ, ले ली", en: "Yes, took it", lang: "Hindi" },
-  { t: "மாத்திரை சாப்பிட்டேன்", en: "I took the tablet", lang: "Tamil" },
-  { t: "हो, गोळी घेतली", en: "Yes, took the pill", lang: "Marathi" },
-  { t: "Chakkar aata hai", en: "I feel dizzy", lang: "Hinglish" },
-  { t: "மறந்துட்டேன்", en: "I forgot", lang: "Tamil" },
-  { t: "BP वाली गोली ख़त्म", en: "BP pills ran out", lang: "Hindi" },
-  { t: "डोकं दुखतंय", en: "My head hurts", lang: "Marathi" },
-  { t: "Sugar 140 aaya", en: "Sugar was 140", lang: "Hinglish" },
-];
 const RECORDED = ["Taken", "Missed · dizziness", "Forgot", "Stock low", "Headache", "Sugar 140", "Family told", "Red flag · call now"];
 
 const STEPS = [
@@ -34,9 +24,11 @@ const STEPS = [
   { time: "Next visit", emoji: "spiral_calendar", title: "The doctor sees 30 days", body: "One page of doses, reasons and her own words." },
 ];
 
-const GREETINGS = [
-  { w: "नमस्ते", l: "Hindi" }, { w: "வணக்கம்", l: "Tamil" }, { w: "नमस्कार", l: "Marathi" }, { w: "Hello", l: "English" },
-];
+/** One phrase from each language in turn, for the moving ribbon. */
+function phrasesOf(languages: Language[]) {
+  const each = languages.map((l) => (l.showcase.phrases || []).map((p) => ({ t: p.text, en: p.en, lang: p.label || l.name })));
+  return Array.from({ length: Math.max(0, ...each.map((e) => e.length)) }, (_, i) => each.flatMap((e) => e[i] ?? [])).flat();
+}
 
 function SectionTitle({ eyebrow, title, sub }: { eyebrow: string; title: string; sub?: string }) {
   return (
@@ -49,12 +41,14 @@ function SectionTitle({ eyebrow, title, sub }: { eyebrow: string; title: string;
 }
 
 /** Greetings light up one after another. */
-function Greetings() {
+function Greetings({ languages }: { languages: Language[] }) {
   const [i, setI] = useState(0);
-  useEffect(() => { const t = setInterval(() => setI((x) => (x + 1) % GREETINGS.length), 1400); return () => clearInterval(t); }, []);
+  const greetings = languages.map((l) => ({ w: l.showcase.greeting || l.native, l: l.name }));
+  const n = greetings.length || 1;
+  useEffect(() => { const t = setInterval(() => setI((x) => (x + 1) % n), 1400); return () => clearInterval(t); }, [n]);
   return (
     <div className="flex flex-wrap gap-2">
-      {GREETINGS.map((g, k) => (
+      {greetings.map((g, k) => (
         <div key={g.l} className={`relative rounded-2xl px-4 py-2.5 transition-colors duration-500 ${k === i ? "text-ink" : "bg-zinc-50 text-zinc-400"}`}>
           {k === i && <motion.span layoutId="greet" className="absolute inset-0 rounded-2xl bg-brand shadow-glow" transition={{ type: "spring", stiffness: 300, damping: 28 }} />}
           <div className="relative text-[20px] font-extrabold leading-tight">{g.w}</div>
@@ -80,6 +74,9 @@ function DoseBars() {
 
 export default function Home() {
   const [patients, setPatients] = useState<Patient[]>([]);
+  const languages = useLanguages();
+  const names = languages.map((l) => l.name);
+  const spoken = names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}` : "Your own language";
   useEffect(() => { getPatients().then(setPatients).catch(() => {}); }, []);
 
   // Cursor spotlight on the hero, written straight to CSS variables (no re-render).
@@ -112,7 +109,7 @@ export default function Home() {
               {["A daily phone call", null, "that keeps treatment"].map((line, i) => (
                 <motion.span key={i} initial={{ opacity: 0, y: 24, filter: "blur(8px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                   transition={{ duration: 0.7, delay: 0.1 + i * 0.12, ease: EASE }} className="block">
-                  {line ?? <>in <RotatingWord words={["हिंदी", "தமிழ்", "मराठी", "English"]} className="-my-[0.14em] py-[0.14em] text-brand" />,</>}
+                  {line ?? <>in <RotatingWord words={languages.length ? languages.map((l) => l.native) : ["your language"]} className="-my-[0.14em] py-[0.14em] text-brand" />,</>}
                 </motion.span>
               ))}
               <motion.span initial={{ opacity: 0, y: 24, filter: "blur(8px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
@@ -148,7 +145,7 @@ export default function Home() {
             </motion.div>
 
             <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2">
-              {["Any phone, no app", "Hindi · Tamil · Marathi · English", "Family on WhatsApp", "Family asks by voice"].map((t, i) => (
+              {["Any phone, no app", names.join(" · ") || "Your own language", "Family on WhatsApp", "Family asks by voice"].map((t, i) => (
                 <motion.span key={t} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.95 + i * 0.1 }}
                   className="flex items-center gap-1.5 text-[12.5px] font-medium text-white/55">
                   <span className="grid h-4 w-4 place-items-center rounded-full bg-brand/20 text-brand"><Icon name="check" size={10} /></span>{t}
@@ -180,7 +177,7 @@ export default function Home() {
         </div>
         <div className="relative -mx-[2%] -mt-9 w-[104%] -rotate-[1.4deg] bg-brand py-4 shadow-lift">
           <Marquee>
-            {PHRASES.map((p) => (
+            {phrasesOf(languages).map((p) => (
               <span key={p.t} className="mx-7 flex items-baseline gap-2.5 text-ink">
                 <span className="text-[22px] font-extrabold tracking-tight">{p.t}</span>
                 <span className="text-[12px] font-semibold text-ink/55">“{p.en}” · {p.lang}</span>
@@ -255,9 +252,9 @@ export default function Home() {
               <div className="max-w-xs">
                 <Emoji name="speaking_head" size={52} />
                 <div className="mt-3 text-[18px] font-bold">Speaks their language</div>
-                <p className="mt-1.5 text-[13.5px] leading-relaxed text-zinc-500">Hindi, Tamil, Marathi or English — and understands a mix of them, accents and all.</p>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-zinc-500">{spoken} — and understands a mix of them, accents and all.</p>
               </div>
-              <Greetings />
+              <Greetings languages={languages} />
             </div>
           </SpotCard></Reveal>
 
@@ -333,7 +330,7 @@ export default function Home() {
                     <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-brand-50"><Emoji name="old_woman" size={42} /></span>
                     <div className="min-w-0 flex-1">
                       <div className="text-[15px] font-bold text-ink">{p.name}</div>
-                      <div className="truncate text-[12.5px] text-zinc-500">{p.city} · speaks {LANG_NAME[p.language]} · {p.conditions.join(", ")}</div>
+                      <div className="truncate text-[12.5px] text-zinc-500">{p.city} · speaks {langName(languages, p.language)} · {p.conditions.join(", ")}</div>
                     </div>
                     <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink text-brand transition-transform group-hover:scale-110">
                       <span className="absolute inset-0 animate-ping2 rounded-full bg-ink/40" />

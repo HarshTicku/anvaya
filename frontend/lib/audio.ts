@@ -1,7 +1,7 @@
 // Browser voice I/O: mic with noise suppression, neural speech detection (Silero VAD, so fans,
 // clicks and coughs are ignored) with an energy fallback, barge-in, 16 kHz WAV encoding, and
 // playback of server TTS (or browser speechSynthesis when the server has no voice).
-import { BCP47 } from "./api";
+import { bcp47 } from "./languages";
 import { pickVoice, speechChunks } from "./speechText";
 
 export type ListenResult = { kind: "speech"; wav: Blob; ms: number; score: number } | { kind: "silence" } | { kind: "noisy" };
@@ -160,7 +160,7 @@ export class VoiceIO {
       } else if ("speechSynthesis" in window) {
         const parts = speechChunks(text); // one utterance per sentence, punctuation out (see speechText.ts)
         if (!parts.length) { done(); return; }
-        const tag = BCP47[lang] || "hi-IN";
+        const tag = bcp47(lang);
         const v = pickVoice(speechSynthesis.getVoices(), tag, lang);
         speechSynthesis.cancel();
         parts.forEach((p, i) => {

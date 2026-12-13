@@ -1,0 +1,290 @@
+# Everything Anvaya says and listens for in English. See app/locales/README.md before editing.
+code: en
+order: 4
+name: English
+native: English
+bcp47: en-IN
+stt_script: native
+stt_mode: transcribe
+family_marker: let your
+showcase:
+  greeting: Hello
+  pill: white round tablet
+  phrases: []
+stt_hint: plain English
+acks: [Mm., Okay.]
+words:
+  slot:
+    morning: morning
+    evening: evening
+  relation:
+    son: son
+    daughter: daughter
+    other: family
+  status:
+    taken: taken
+    missed: not taken
+    partial: partly taken
+    unclear: unclear
+    pending: pending
+  symptom:
+    chest_pain: chest pain
+    breathlessness: breathlessness
+    fainting: fainting
+    confusion: confusion
+    blood_in_cough: blood in cough
+    sugar_high: high sugar
+    sugar_low: low sugar
+    bp_high: high BP
+    bp_low: low BP
+    _: a serious health problem
+lines:
+  greeting_outbound: ['Namaste {honorific}, I''m Anvaya. It''s time for your {slot_word} medicines. Can we talk
+      now?', 'Hello {honorific}, I''m Anvaya. It''s time for your {slot_en} medicines. Can we talk now?']
+  greeting_inbound: ['Namaste {honorific}, I''m Anvaya. Tell me, what''s the matter?', 'Hello {honorific}, I''m
+      Anvaya. Tell me, what''s the matter?']
+  ask_dose: ['{brand}, {look}, did you take it?', '{brand}, {look_en}, taken?']
+  ask_dose_simple: ['{brand}, the {look} — did you take it?', '{brand}, the {look_en} — taken or not?']
+  ask_reason: ['Why was it missed?', 'Why was it missed?']
+  ask_reason_vague: ['Did you forget, or did it cause you any trouble?', 'Did you forget, or did it cause you any
+      trouble?']
+  ask_reason_again: ['And why did you miss the {brand}, {look}?', 'I see. And why did you miss the {brand}, {look_en}?']
+  ask_reason_same: ['Did you miss {brand}, {look}, for the same reason?', 'Did you miss {brand}, {look_en}, for
+      the same reason?']
+  refused_ok: ['I''ll let your {relation_word} know.', 'I''ll let your {relation_en} know.']
+  ask_since: ['Since when has this been happening?', 'Since when?']
+  ask_sleep: ['How did you sleep?', 'How did you sleep?']
+  ask_appetite: ['And are you eating well?', 'And is your appetite okay?']
+  wellbeing_followup: ['Tell me a little, what''s the trouble?', 'Tell me a little, what''s the trouble?']
+  close_next: ['Thank you. I''ll call again in the {next_time}. Take care, goodbye.', 'Thank you. We''ll talk again
+      {next_time_en}. Take care, goodbye.']
+  bye_later: [I'll call again in half an hour. Goodbye., I'll call again in half an hour. Goodbye.]
+  are_you_there: ['Hello? Can you hear me?', 'Are you there?']
+  bye_silence: [Looks like we can't talk right now. I'll call again shortly. Goodbye., Looks like we can't talk
+      right now. I'll call again shortly. Goodbye.]
+  noisy: [Please come a little closer to the phone., Please come a little closer to the phone.]
+  confirm_flag: ['{symptom_word} — is that happening right now? Yes or no.', '{symptom_en}: is that happening right
+      now? Yes or no.']
+  red_flag: ['This is important. I''m telling your {relation_word} right now. If it gets worse, call 108.', 'This
+      is important. I''m telling your {relation_en} right now. If it gets worse, call 108.']
+  anything_else: ['Is there anything else?', 'Anything else?']
+  caregiver_urgent: ['Hello, this is Anvaya. {honorific} just mentioned {symptom_word}. Please call them right away.',
+    'Hello, this is Anvaya. {honorific} just mentioned {symptom_word}. Please call them right away.']
+  concern_recorded: ['I''ll let your {relation_word} know. Take care, goodbye.', 'I''ll tell your {relation_en}
+      all of this. Take care, goodbye.']
+  pending_ok: [I'll ask again in twenty minutes., I'll ask again in twenty minutes.]
+  correction_readback: ['{brand}, the {look}: {status_word}.', '{brand}, the {look_en}: {status_en}.']
+  extra_noted: ['I''ll let your {relation_word} know.', 'I''ll let your {relation_en} know.']
+  ran_out_ok: ['I''ll tell your {relation_word}.', 'I''ll tell your {relation_en}.']
+  unclear_saved: ['I''ll let your {relation_word} know.', 'I''ll let your {relation_en} know.']
+  reask: ['Sorry, I didn''t catch that.', 'Sorry, could you say that again?']
+  say_yes_no: [Just say yes or no., Just say yes or no.]
+  health_only: ['I''m here for your health and medicines. Is there anything about your health?', 'I''m here for
+      your health and medicines. Anything about your health?']
+vocab:
+  'yes': ['yes', yeah, yep, ok, okay, sure, correct]
+  soft_yes: [hmm, hm, hmmm]
+  'no': ['no', nope, not, never]
+  later: [later, not now, busy]
+  taken: [took, taken, take it, had it, done]
+  pending: [will take, ill take, taking now, take now, going to take, take it now]
+  unsure: [don't know, dont know, not sure]
+  hedge: [i think, think so, probably, maybe]
+  missed: [forgot, skipped, missed, finished, ran out]
+  partial: [half, only one, one only]
+  correction: [actually, sorry, wait]
+  well_ok: [fine, good, ok, okay, well]
+  well_bad: [problem, bad, poor, not]
+  all_fine: [nothing, thats all, all good, everything is fine, everything fine]
+  self_correction: [i mean, no wait, wait, sorry, actually]
+  reasons:
+    side_effect: [side effect, dizzy, dizziness, nausea, vomit, headache, weak]
+    forgot: [forgot, forget]
+    ran_out: [ran out, finished, over ho]
+    felt_fine: [felt fine, feel fine, felt okay, felt good, feeling fine, feeling good, feeling better]
+  symptoms:
+    dizziness: [dizzy, dizziness]
+    nausea: [nausea, vomit]
+    stomach_pain: [acidity, gas, stomach]
+    headache: [headache]
+    weakness: [weak, weakness, tired]
+    knee_pain: [knee]
+    low_appetite: [no appetite]
+    swelling: [swelling]
+    palpitations: [palpitation]
+  red_flags:
+    chest_pain: [chest pain]
+    breathlessness: [breathless, cant breathe, cannot breathe, not able to breathe, unable to breathe, short of
+        breath, shortness of breath]
+    fainting: [faint, passed out, pass out, blacked out, black out]
+    confusion: [confus, cant think, cannot think]
+    blood_in_cough: [blood in cough, coughing blood, cough blood, blood in my cough, coughing up blood]
+  red_flag_pairs:
+    chest_pain:
+      body: [chest]
+      symptom: [pain, hurt, tight, heavy, pressure]
+    breathlessness:
+      body: [breath]
+      symptom: [problem, difficult, short, hard, trouble]
+    blood_in_cough:
+      body: [blood]
+      symptom: [cough]
+  body_not_before: [pressure, test, sugar, report, check]
+  negation:
+    tail_regex: ['(?:is |was )?not (?:there|present)(?: at all| anymore)?']
+    before: [never, 'no', without]
+    before_phrases: [dont have, do not have, didnt have, not having, did not, didnt, not feeling]
+    joiners: [or, nor]
+    articles: [a, any, the]
+  unsure_or_ongoing: [dont know, not sure, maybe, still, a little]
+  sugar: [sugar, glucose]
+  bp: [bp, b p, blood pressure, pressure]
+  slots:
+    morning: [morning]
+    evening: [evening, night]
+  zero: [none, zero, nothing left, not a single]
+  hundred: [hundred, so]
+  thousand: [thousand]
+  connectors: [and, um]
+  numbers:
+    do: 2
+    one: 1
+    two: 2
+    three: 3
+    four: 4
+    five: 5
+    six: 6
+    seven: 7
+    eight: 8
+    nine: 9
+    ten: 10
+    eleven: 11
+    twelve: 12
+    thirteen: 13
+    fourteen: 14
+    fifteen: 15
+    sixteen: 16
+    seventeen: 17
+    eighteen: 18
+    nineteen: 19
+    twenty: 20
+    thirty: 30
+    forty: 40
+    fifty: 50
+    sixty: 60
+    seventy: 70
+    eighty: 80
+    ninety: 90
+  number_skip: [do, don, na, so]
+# What the family member sees and says on the dashboard. A language without this block is simply not offered there.
+assistant:
+  speech_names: English
+  patient_ref: "{first}"
+  join: " and "
+  times_join: " & "
+  slot: {morning: morning, evening: evening}
+  limit: {sugar_min: sugar alert below, sugar_max: sugar alert above, bp_sys_min: BP alert below, bp_sys_max: BP alert above}
+  reason: {forgot: forgetting, side_effect: a side effect, ran_out: running out, felt_fine: feeling fine, other: another reason}
+  symptoms: {}
+  say:
+    set_stock: "{brand} stock to {n} tablets"
+    add_stock: "add {n} {brand} tablets"
+    set_call_time: "{slot} call to {time}"
+    set_med_times: "{brand} in the {times}"
+    set_dose: "{brand} dose to {dose}"
+    add_medicine: "add {name}"
+    remove_medicine: "stop {brand}"
+    restore_medicine: "bring back {brand}"
+    set_limit: "{limit} {value}"
+    ring_now: "call {ref} now"
+  propose:
+    call: "Shall I call {ref} now?"
+    change: "I'll change {items}. Shall I go ahead?"
+    change_and_call: "I'll change {items}, and then call {ref}. Shall I go ahead?"
+  unclear: "Sorry, I didn't catch that. You can ask how they are, or say something like: set Amlodipine stock to 30."
+  applied:
+    done: "Done: {items}."
+    calling: "Calling {ref} now."
+    nothing: "Nothing was changed."
+    failed: " Some changes couldn't be made."
+  count: {once: once, twice: twice, many: "{n} times"}
+  when: {today: today, tomorrow: tomorrow, format: "{day} at {time}"}
+  summary:
+    no_answers: "No answers from {who} yet today."
+    taken: "Today {who} has taken {taken} of {total} doses."
+    missed_why: "{brand} was missed because of {reason}."
+    missed: "{brand} was missed."
+    pending: "{pending} still to ask about."
+    week: this week
+    month: this month
+    percent: "{span}, {who} took {pct}% of doses."
+    worst_why: "{brand} was missed {times}, mostly because of {reason}."
+    worst: "{brand} was missed {times}."
+    urgent_one: "There was {n} urgent alert."
+    urgent_many: "There were {n} urgent alerts."
+    symptom: "{symptom} {count}"
+    mentioned: "{who} mentioned {items}."
+    alerts_one: "{n} alert is waiting for you on the dashboard."
+    alerts_many: "{n} alerts are waiting for you on the dashboard."
+    low_one: "{brand} runs out in {days} day."
+    low_many: "{brand} runs out in {days} days."
+    next_call: "Next call {when}."
+    medical: "For anything medical, please check with the doctor."
+  ui:
+    label: EN
+    nothing: "There's nothing waiting to confirm."
+    cancelled: "Okay, I won't change anything."
+    undone: "Undone."
+    placeholder: "Or type: set Amlodipine stock to 30"
+    suggestions: ["How was {first} this week?", "How's {first} today?", "Set {low} stock to 30", "Move the evening call to 9 pm",
+                  "Call {first} now", "Add Atorvastatin 10 mg at night"]
+  # Understanding a typed or spoken request when no AI is available (regex fragments).
+  rules:
+    summary: [summary, how's, update, report, doing, status, overview]
+    week: [week, weekly, last\s+few\s+days]
+    month: [month, monthly]
+    morning: [morning, am]
+    evening: [evening, night, pm]
+    call: [call, calls, phone, ring]
+    ring_now: [now, right\s+away, immediately]
+    remove: [stop, remove, delete, discontinue]
+    add: [add, start, new, prescribe, prescribed]
+    stock: [tablet, tablets, tabs, pills, pill, stock, strip, strips, refill, left]
+    stock_add: [refill, more, extra, bought, plus, added]
+    sugar: [sugar, glucose]
+    bp: [bp, blood\s+pressure, pressure]
+    high: [max, maximum, above, high, upper, over]
+    low: [min, minimum, below, low, lower, under]
+    both: [both, twice, morning\s+and\s+evening]
+    only: [only, just]
+    'yes': [confirm, go, ok, okay, proceed, sure, yeah, yep, 'yes']
+    'no': [cancel, don't, dont, 'no', nope, stop]
+    stop_words: [a, add, also, an, and, at, daily, doctor, evening, for, her, in, is, list, medicine, morning, new,
+      night, of, 'on', please, plz, prescribe, prescribed, start, tablet, the, to, with]
+    numbers:
+      one: 1
+      two: 2
+      three: 3
+      four: 4
+      five: 5
+      six: 6
+      seven: 7
+      eight: 8
+      nine: 9
+      ten: 10
+      eleven: 11
+      twelve: 12
+      fifteen: 15
+      twenty: 20
+      thirty: 30
+      forty: 40
+      fifty: 50
+      sixty: 60
+      ninety: 90
+      hundred: 100
+    today: [today]
+    call_verbs: [her, him, them]
+    set_verbs: [set, make]
+    as_well: [also, add]
+    split: [and, then, also]
+    oclock: [o'clock, oclock]

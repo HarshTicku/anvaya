@@ -1,0 +1,199 @@
+# Everything Anvaya says and listens for in Tamil. See app/locales/README.md before editing.
+code: ta
+order: 2
+name: Tamil
+native: தமிழ்
+bcp47: ta-IN
+stt_script: native
+stt_mode: transcribe
+voice: kavitha
+family_marker: சொல்லிடுறேன்
+time:
+  format: '{slot} {time} மணிக்கு'
+  morning: காலை
+  evening: மாலை
+showcase:
+  greeting: வணக்கம்
+  pill: வெள்ளை வட்ட மாத்திரை
+  phrases:
+  - text: மாத்திரை சாப்பிட்டேன்
+    en: I took the tablet
+  - text: மறந்துட்டேன்
+    en: I forgot
+stt_hint: Tamil script
+acks: [ம்ம்., சரி.]
+words:
+  slot:
+    morning: காலை
+    evening: மாலை
+  relation:
+    son: மகனுக்கு
+    daughter: மகளுக்கு
+    other: குடும்பத்தினருக்கு
+  status:
+    taken: சாப்பிட்டீங்க
+    missed: சாப்பிடலை
+    partial: பாதி சாப்பிட்டீங்க
+    unclear: தெரியலை
+    pending: இன்னும் இல்லை
+  symptom:
+    chest_pain: நெஞ்சு வலி
+    breathlessness: மூச்சுத் திணறல்
+    fainting: மயக்கம்
+    confusion: குழப்பம்
+    blood_in_cough: இருமலில் ரத்தம்
+    sugar_high: சர்க்கரை அதிகம்
+    sugar_low: சர்க்கரை குறைவு
+    bp_high: ரத்த அழுத்தம் அதிகம்
+    bp_low: ரத்த அழுத்தம் குறைவு
+    _: ஒரு முக்கியமான உடல்நலப் பிரச்சினை
+lines:
+  greeting_outbound: ['வணக்கம் {honorific}, நான் அன்வயா. {slot_word} மாத்திரை நேரம் ஆச்சு. இப்போ பேசலாமா?', 'Hello
+      {honorific}, I''m Anvaya. It''s time for your {slot_en} medicines. Can we talk now?']
+  greeting_inbound: ['வணக்கம் {honorific}, நான் அன்வயா. சொல்லுங்க, என்ன ஆச்சு?', 'Hello {honorific}, I''m Anvaya.
+      Tell me, what''s the matter?']
+  ask_dose: ['{brand}, {look}, சாப்பிட்டீங்களா?', '{brand}, {look_en}, taken?']
+  ask_dose_simple: ['{brand}, {look} — சாப்பிட்டீங்களா இல்லையா?', '{brand}, the {look_en} — taken or not?']
+  ask_reason: ['ஏன் விட்டுப்போச்சு?', 'Why was it missed?']
+  ask_reason_vague: ['மறந்துட்டீங்களா, இல்ல சாப்பிட்டா ஏதாவது தொந்தரவு இருக்கா?', 'Did you forget, or did it cause
+      you any trouble?']
+  ask_reason_again: ['சரிங்க. {brand}, {look}, ஏன் விட்டுப்போச்சு?', 'I see. And why did you miss the {brand}, {look_en}?']
+  ask_reason_same: ['{brand}, {look}, கூட அதே காரணத்தால விட்டுப்போச்சா?', 'Did you miss {brand}, {look_en}, for
+      the same reason?']
+  refused_ok: ['உங்க {relation_word} சொல்லிடுறேன்.', 'I''ll let your {relation_en} know.']
+  ask_since: ['எத்தனை நாளா இப்படி இருக்கு?', 'Since when has this been happening?']
+  ask_sleep: ['ராத்திரி நல்லா தூங்குனீங்களா?', 'How did you sleep last night?']
+  ask_appetite: ['பசி நல்லா எடுக்குதா?', 'And is your appetite okay?']
+  wellbeing_followup: ['என்ன ஆச்சு, கொஞ்சம் சொல்லுங்க?', 'What happened? Tell me a little.']
+  close_next: ['சரிங்க, மறுபடி {next_time} பேசலாம். உடம்பைப் பாத்துக்கோங்க. வணக்கம்.', 'Thank you. We''ll talk again
+      {next_time_en}. Take care, goodbye.']
+  bye_later: ['சரி, அரை மணி நேரம் கழிச்சு மறுபடி கூப்பிடுறேன். வணக்கம்.', 'Okay, I''ll call again in half an hour.
+      Goodbye.']
+  are_you_there: ['ஹலோ, கேக்குதுங்களா?', 'Hello? Can you hear me?']
+  bye_silence: [இப்போ பேச முடியலை போல. கொஞ்ச நேரத்துல மறுபடி கூப்பிடுறேன். வணக்கம்., Looks like we can't talk right
+      now. I'll call again shortly. Goodbye.]
+  noisy: [சத்தம் சரியா கேக்கலை. போனை கொஞ்சம் வாய்கிட்ட வெச்சு பேசுங்க., I can't hear clearly. Please hold the phone
+      a little closer.]
+  confirm_flag: ['{symptom_word} — இப்போ அப்படி இருக்கா? ஆமா, இல்லைன்னு சொல்லுங்க.', '{symptom_en}: is that happening
+      right now? Yes or no.']
+  red_flag: ['இது முக்கியம். நான் இப்போதே உங்கள் {relation_word} சொல்கிறேன். அதிகமானால் 108-க்கு அழையுங்கள்.', 'This
+      is important. I''m telling your {relation_en} right now. If it gets worse, call 108.']
+  anything_else: ['வேற ஏதாவது சொல்லணுமா?', 'Anything else?']
+  caregiver_urgent: ['வணக்கம், நான் அன்வயா. {honorific} இப்போது {symptom_word} பற்றி சொன்னார். தயவுசெய்து உடனே அவரை
+      அழையுங்கள்.', 'Hello, I''m Anvaya. {honorific} just mentioned {symptom_word}. Please call them right away.']
+  concern_recorded: ['இதெல்லாம் உங்க {relation_word} சொல்லிடுறேன். உடம்பைப் பாத்துக்கோங்க. வணக்கம்.', 'I''ll tell
+      your {relation_en} all of this. Take care, goodbye.']
+  pending_ok: [இருபது நிமிஷம் கழிச்சு மறுபடி கேக்குறேன்., I'll ask again in twenty minutes.]
+  correction_readback: ['{brand}, {look} — {status_word}.', '{brand}, the {look_en}: {status_en}.']
+  extra_noted: ['உங்க {relation_word} சொல்லிடுறேன்.', 'I''ll let your {relation_en} know.']
+  ran_out_ok: ['உங்க {relation_word} சொல்லிடுறேன்.', 'I''ll tell your {relation_en}.']
+  unclear_saved: ['உங்க {relation_word} சொல்லிடுறேன்.', 'I''ll let your {relation_en} know.']
+  reask: ['மன்னிச்சுக்கோங்க, சரியா கேக்கலை.', 'Sorry, I didn''t catch that.']
+  say_yes_no: [ஆமா இல்லை மட்டும் சொல்லுங்க., Just say yes or no.]
+  health_only: ['சரிங்க. நான் உடல்நலம், மாத்திரை விஷயத்துக்காக தான். உடம்பு பத்தி ஏதாவது சொல்லணுமா?', 'I''m here
+      for your health and medicines. Anything about your health?']
+vocab:
+  'yes': [ஆமா, ஆமாம், சரி, சொல்லுங்க, aama, aamam, seri, sari, சரியா]
+  'no': [illai, illa, இல்லை, இல்ல, வேண்டாம், சாப்பிடல]
+  later: [அப்புறம், பிறகு, aprom, appuram, apram]
+  taken: [sapten, saptten, saapten, சாப்பிட்டேன், போட்டுட்டேன், எடுத்துட்டேன், போட்டேன், சாப்டேன்]
+  pending: [இப்போ சாப்பிடுறேன், சாப்பிடுறேன், இப்ப போடுறேன், ippo saapdaren]
+  unsure: [theriyala, தெரியல, தெரியாது]
+  hedge: [நினைக்கிறேன், கொடுத்திருப்பா, சாப்பிட்டிருப்பேன், irukkum, irupen, ninaikiren]
+  missed: [marandhu, மறந்து, தீர்ந்து, theernthu]
+  partial: [பாதி, ஒன்னு தான், ஒன்று மட்டும்]
+  correction: [இல்லை இல்லை, illa illa]
+  well_ok: [nalla, நல்லா, பரவாயில்லை, சரி, நன்றாக]
+  well_bad: [illai, இல்லை, கம்மி, சரியில்ல, வரல]
+  all_fine: [athuthaan, அவ்வளவுதான், vere onnum illa, வேற ஒன்னும் இல்ல, எல்லாம் நல்லா, ellam nalla, ஒண்ணும் இல்ல,
+    ஒன்னும் இல்ல, onnum illa]
+  self_correction: [illa illa, இல்ல இல்ல, இல்லை இல்லை]
+  reasons:
+    side_effect: [தலை சுத்து, தலைசுற்றல், தலை சுற்று, வாந்தி, குமட்டல், வயிறு வலி, வயிற்று வலி, தலைவலி, சோர்வு]
+    forgot: [மறந்து, மறந்துட்டேன், marandhu]
+    ran_out: [தீர்ந்து, தீர்ந்துடுச்சு, இல்லாம போச்சு, theernthu]
+    felt_fine: [நல்லா இருந்தது, தேவையில்லை, nalla irundhuchu]
+  symptoms:
+    dizziness: [தலை சுத்து, தலைசுற்றல், தலை சுற்று]
+    nausea: [வாந்தி, குமட்டல்]
+    stomach_pain: [வயிறு வலி, வயிற்று வலி]
+    headache: [தலைவலி]
+    weakness: [சோர்வு]
+    knee_pain: [முட்டி]
+    poor_sleep: [தூக்கம் இல்லை, தூக்கம் வரல]
+    low_appetite: [பசி இல்லை, பசிக்கல]
+    swelling: [வீக்கம்]
+    palpitations: [படபடப்பு]
+  red_flags:
+    chest_pain: [நெஞ்சு வலி, நெஞ்சுவலி, nenju vali, nenju vazhi]
+    breathlessness: [மூச்சு வாங்கு, மூச்சு விட, மூச்சு திணற, மூச்சுத்திணறல், moochu vaang, moochu vang, moochu thinar,
+      moochu muttu]
+    fainting: [மயக்க, மயங்கி, mayakkam, mayangi]
+    confusion: [குழப்பம், kuzhappam]
+    blood_in_cough: [இருமலில் ரத்தம், ரத்தம் வருது, ரத்தம் வந்தது, raththam varudhu]
+  red_flag_pairs:
+    chest_pain:
+      body: [nenju, நெஞ்சு]
+      symptom: [vali, vazhi, வலி]
+    breathlessness:
+      body: [moochu, மூச்சு]
+      symptom: [முட்டு, திணற, வாங்கு]
+    blood_in_cough:
+      body: [ratham, raththam, ரத்தம்]
+      symptom: [irum, இரும]
+  negation:
+    fill: [எதுவும், ஒன்றும், ஒண்ணும்]
+    word: [illa, illai, இல்லை, இல்ல]
+  unsure_or_ongoing: [தெரியல, தெரியவில்லை, கொஞ்சம்]
+  sugar: [சுகர், சர்க்கரை]
+  bp: [பிபி, பிரஷர்]
+  slots:
+    morning: [காலை, kaalai]
+    evening: [மாலை, இரவு, raathri]
+  zero: [onnum illa, onnum illai, ஒன்னும் இல்ல, ஒண்ணும் இல்ல, ஒன்றும் இல்லை]
+  hundred: [nooru, நூறு]
+  thousand: [aayiram, ஆயிரம்]
+  numbers:
+    onnu: 1
+    ondru: 1
+    rendu: 2
+    irandu: 2
+    moonu: 3
+    naalu: 4
+    anju: 5
+    aaru: 6
+    ezhu: 7
+    ettu: 8
+    ombodhu: 9
+    onbathu: 9
+    pathu: 10
+    padhu: 10
+    padhinonnu: 11
+    panirendu: 12
+    padhinanju: 15
+    irupathu: 20
+    muppathu: 30
+    naarpathu: 40
+    aimbathu: 50
+    ஒன்னு: 1
+    ஒன்று: 1
+    ரெண்டு: 2
+    இரண்டு: 2
+    மூணு: 3
+    மூன்று: 3
+    நாலு: 4
+    நான்கு: 4
+    அஞ்சு: 5
+    ஐந்து: 5
+    ஆறு: 6
+    ஏழு: 7
+    எட்டு: 8
+    ஒன்பது: 9
+    பத்து: 10
+    பதினொன்னு: 11
+    பன்னிரண்டு: 12
+    பதினைந்து: 15
+    இருபது: 20
+    முப்பது: 30
+    நாற்பது: 40
+    ஐம்பது: 50

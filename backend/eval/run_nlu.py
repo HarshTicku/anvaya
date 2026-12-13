@@ -30,6 +30,7 @@ from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
+from app import locales  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.db import Base  # noqa: E402
 from app.engine import nlu  # noqa: E402
@@ -57,7 +58,7 @@ def load_patients():
     by_lang = {}
     for p in db.query(Patient).all():
         by_lang.setdefault(p.language, p)
-    return {"hi": by_lang["hi"], "mr": by_lang["hi"], "en": by_lang["hi"], "ta": by_lang["ta"]}
+    return {code: by_lang.get(code) or by_lang["hi"] for code in locales.ALL}
 
 
 def context(case: dict, patients) -> NLUContext:
