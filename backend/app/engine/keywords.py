@@ -2,17 +2,24 @@
 - emergency safety net: red-flag phrases and out-of-range sugar/BP readings, checked on every answer
   so an emergency is never missed because of a mistranscription or an LLM hiccup;
 - number words, so Anvaya can say a count back ("Das goliyan");
-- spotting "subah"/"shaam" in a correction."""
+- spotting "subah"/"shaam" in a correction.
+The words themselves are in app/locales/<code>.yaml, under vocab."""
 import re
 from functools import lru_cache
 
+from app import locales
+
 # --------------------------------------------------------------------------- helpers
+
+# Devanagari through Sinhala: Tamil, Bengali, Telugu, Kannada, Malayalam, Gujarati, Gurmukhi, Odia included
+INDIC = "\u0900-\u0dff"
+
 
 def norm(text: str) -> str:
     t = (text or "").lower()
     t = t.replace("ँ", "ं").replace("़", "")  # chandrabindu -> anusvara, drop nukta: साँस = सांस
     t = re.sub(r"['’`]", "", t)  # "can't" -> "cant", so it matches the vocabulary (which goes through norm too)
-    t = re.sub(r"[^\w\s஀-௿ऀ-ॿ/]", " ", t)
+    t = re.sub(rf"[^\w\s{INDIC}/]", " ", t)
     return re.sub(r"\s+", " ", t).strip()
 
 
@@ -32,7 +39,7 @@ def _find(text: str, words) -> int:
         w = _norm_word(w)
         if not w:
             continue
-        if re.search(r"[஀-௿ऀ-ॿ]", w):
+        if re.search(f"[{INDIC}]", w):
             i = text.rfind(w)
         else:
             m = None
@@ -54,48 +61,22 @@ def clauses(text: str) -> list[str]:
 # ("chhati bhaari lag rahi hai", "blood when I cough"), unless the clause plainly says it is NOT there
 # ("seene mein dard nahi hai", "no chest pain"). When in doubt it stays a red flag: a false alarm costs a
 # call back, a missed one can cost a life.
-RED_FLAGS = {
-    "chest_pain": ["seene mein dard", "seene me dard", "sine mein dard", "seena dard", "chhati mein dard", "chhati me dard",
-                   "chhaati mein dard", "chest pain", "chest me dard", "chest mein dard", "chhatit dukh", "நெஞ்சு வலி",
-                   "நெஞ்சுவலி", "nenju vali", "nenju vazhi", "dil mein dard",
-                   "सीने में दर्द", "सीना दर्द", "छाती में दर्द", "दिल में दर्द", "चेस्ट पेन", "चेस्ट में दर्द", "छातीत दुख"],
-    "breathlessness": ["saans phool", "sans phool", "saans nahi aa", "saans nahin aa", "sans nahi aa", "saans nahi le",
-                       "saans lene", "saans ki takleef", "saans fool", "saas phool", "breathless", "cant breathe",
-                       "cannot breathe", "not able to breathe", "unable to breathe", "short of breath", "shortness of breath", "dham lag", "dham lagt",
-                       "மூச்சு வாங்கு", "மூச்சு விட", "மூச்சு திணற", "மூச்சுத்திணறல்", "moochu vaang", "moochu vang",
-                       "moochu thinar", "moochu muttu",
-                       "सांस फूल", "सांस नहीं आ", "सांस नहीं ले", "सांस लेने", "सांस की तकलीफ", "दम लग"],
-    "fainting": ["behosh", "chakkar aake gir", "chakkar khake gir", "chakkar aa ke gir", "gir padi", "gir pada", "faint",
-                 "passed out", "pass out", "blacked out", "black out", "bhovli", "bhovla", "aankhon ke aage andhera",
-                 "aankhon ke saamne andhera", "aankho ke aage andhera",
-                 "बेहोश", "चक्कर आके गिर", "चक्कर खाके गिर", "चक्कर आ के गिर", "गिर पड़ी", "गिर पड़ा", "भोवळ", "மயக்க", "மயங்கி", "mayakkam", "mayangi"],
-    "confusion": ["kuch samajh nahi aa raha", "samajh nahi aa raha", "kuch yaad nahi aa raha", "bhram", "confus",
-                  "dimag kaam nahi", "dimaag kaam nahi", "समझ नहीं आ रहा", "कुछ याद नहीं आ रहा", "दिमाग काम नहीं", "cant think", "cannot think", "குழப்பம்", "kuzhappam"],
-    "blood_in_cough": ["khansi mein khoon", "khansi me khoon", "khoon aaya", "khoon aa raha", "khoon nikla", "khoon nikal",
-                       "khoon ki ulti", "blood in cough", "coughing blood", "cough blood", "blood in my cough",
-                       "coughing up blood", "खांसी में खून", "खून आया", "खून आ रहा", "खून निकल", "खून की उल्टी", "இருமலில் ரத்தம்", "ரத்தம் வருது", "ரத்தம் வந்தது", "raththam varudhu"],
-}
+RED_FLAG_KINDS = ("chest_pain", "breathlessness", "fainting", "confusion", "blood_in_cough")
+RED_FLAGS = locales.groups("red_flags", RED_FLAG_KINDS)
 # (body words, symptom words): both within PAIR_WINDOW words of each other in one clause
-RED_FLAG_PAIRS = {
-    "chest_pain": (["seena", "seene", "sine", "seeney", "chhati", "chhaati", "chati", "chaati", "chhatit", "chest",
-                    "nenju", "நெஞ்சு", "सीने", "सीना", "छाती", "चेस्ट"],
-                   ["dard", "dukh", "pain", "hurt", "vali", "vazhi", "வலி", "bhaari", "bhari", "jakad", "dabav",
-                    "dabaav", "tight", "heavy", "pressure", "squeez", "दर्द", "दुख", "पेन", "भारी", "जकड", "दबाव"]),
-    "breathlessness": (["saans", "sans", "saas", "swas", "shwas", "shvas", "dham", "breath", "moochu", "மூச்சு", "सांस", "दम"],
-                       ["phool", "phul", "fool", "takleef", "dikkat", "tras", "problem", "difficult", "short", "hard",
-                        "trouble", "pareshan", "kashta", "முட்டு", "திணற", "வாங்கு", "फूल", "तकलीफ", "दिक्कत", "परेशान"]),
-    "blood_in_cough": (["khoon", "khun", "blood", "ratham", "raththam", "ரத்தம்", "खून"],
-                       ["khansi", "khaansi", "cough", "thook", "balgam", "khokl", "irum", "இரும", "खांसी", "थूक", "बलगम", "खोकल"]),
-}
+_PAIRS = {kind: (locales.words("red_flag_pairs", kind, "body"), locales.words("red_flag_pairs", kind, "symptom"))
+          for kind in RED_FLAG_KINDS}
+RED_FLAG_PAIRS = {kind: pair for kind, pair in _PAIRS.items() if pair[0] and pair[1]}
 PAIR_WINDOW = 4
 # "blood pressure", "blood test", "khoon ki jaanch": not blood in a cough
-BODY_NOT_BEFORE = ("pressure", "test", "sugar", "report", "check", "jaanch", "jach", "प्रेशर", "टेस्ट", "शुगर", "रिपोर्ट", "जांच")
+BODY_NOT_BEFORE = tuple(locales.words("body_not_before"))
+POSSESSIVE = locales.words("possessive")
 
 
 def _not_body(toks: list[str], end: int) -> bool:
     """The body word is part of "blood pressure" / "khoon ki jaanch", not a body part."""
     nxt = toks[end:end + 2]
-    if nxt[:1] == ["ki"]:
+    if nxt and nxt[0] in POSSESSIVE:
         nxt = nxt[1:]
     return bool(nxt) and nxt[0].startswith(BODY_NOT_BEFORE)
 
@@ -103,19 +84,19 @@ def _not_body(toks: list[str], end: int) -> bool:
 # A plain "not" right after the symptom, ending the clause: "seene mein dard nahi hai", "நெஞ்சு வலி இல்லை",
 # "saans ki takleef nahi". Not "dard nahi ruk raha" (won't stop) or "saans aa nahi rahi" (isn't coming), and not
 # "seene mein dard hai isliye goli nahi", where the "nahi" is about the tablet: those stay red flags.
-_NEG_FILL = (r"koi|bilkul|ab|abhi|to|toh|bhi|zara|kuch|mein|me|कोई|बिलकुल|बिल्कुल|अब|अभी|तो|भी|जरा|कुछ|में|"
-             r"எதுவும்|ஒன்றும்|ஒண்ணும்")
-_NEG_WORD = r"nahi|nahin|nai|nhi|illa|illai|இல்லை|இல்ல|नहीं|नही|नाही"
-_NEG_AFTER = (r"hai|he|hain|ho|hota|hoti|hua|hui|tha|thi|aahe|ahe|bilkul|ho raha|ho rahi|raha|rahi|rahe|aaya|aayi|aaye|"
-              r"है|हैं|हूं|हो|होता|होती|हुआ|हुई|था|थी|बिलकुल|बिल्कुल|रहा|रही|आया|आई|आहे")
-NEG_TAIL = re.compile(rf"^(?:(?:{_NEG_FILL}) )*(?:{_NEG_WORD})(?: (?:{_NEG_AFTER}))*$"
-                      r"|^(?:is |was )?not (?:there|present)(?: at all| anymore)?$")
-NEG_BEFORE = {"no", "without", "never"}
-NEG_BEFORE_PHRASES = ("dont have", "do not have", "didnt have", "not having", "never had", "did not", "didnt",
-                      "not feeling")
+_NEG_FILL = "|".join(locales.words("negation", "fill"))
+_NEG_WORD = "|".join(locales.words("negation", "word"))
+_NEG_AFTER = "|".join(locales.words("negation", "after"))
+NEG_TAIL = re.compile("|".join(
+    [rf"^(?:(?:{_NEG_FILL}) )*(?:{_NEG_WORD})(?: (?:{_NEG_AFTER}))*$"]
+    + [f"^{rx}$" for rx in locales.words("negation", "tail_regex")]))
+NEG_BEFORE = set(locales.words("negation", "before"))
+NEG_BEFORE_PHRASES = tuple(locales.words("negation", "before_phrases"))
+NEG_JOINERS = set(locales.words("negation", "joiners"))     # "no X or Y"
+NEG_REPEATED = set(locales.words("negation", "repeated"))   # "na X na Y"
+NEG_ARTICLES = set(locales.words("negation", "articles"))
 # "Aapki baat samajh nahi aa rahi" means "I can't hear/understand you", not confusion
-CONFUSION_NOT = ["aapki baat", "aap kya", "phir se", "dobara", "awaaz", "aawaz", "sunai", "repeat", "kya bola",
-                 "आपकी बात", "फिर से", "दोबारा", "आवाज", "सुनाई", "क्या बोला"]
+CONFUSION_NOT = locales.words("confusion_not")
 
 
 def _stem_spans(toks: list[str], phrase: str) -> list[tuple[int, int]]:
@@ -131,11 +112,11 @@ def _negated(toks: list[str], start: int, end: int) -> bool:
         return True
     if any(t in NEG_BEFORE for t in toks[max(0, start - 2):start]):
         return True
-    if start and toks[start - 1] in ("or", "nor") and NEG_BEFORE & set(toks[:start]):
+    if start and toks[start - 1] in NEG_JOINERS and NEG_BEFORE & set(toks[:start]):
         return True  # "no chest pain or breathlessness"
-    if start and toks[start - 1] in ("na", "ना") and toks.count(toks[start - 1]) > 1:
+    if start and toks[start - 1] in NEG_REPEATED and toks.count(toks[start - 1]) > 1:
         return True  # "na seene mein dard hai na saans phool rahi"
-    before = [t for t in toks[max(0, start - 4):start] if t not in ("a", "any", "the")]
+    before = [t for t in toks[max(0, start - 4):start] if t not in NEG_ARTICLES]
     return " ".join(before).endswith(NEG_BEFORE_PHRASES)
 
 
@@ -161,57 +142,19 @@ def _flag_in_clause(toks: list[str], flag: str) -> bool:
     return len(neg) < len(spans)
 
 
-SUGAR_WORDS = ["sugar", "shugar", "glucose", "sakhar", "சுகர்", "சர்க்கரை", "शुगर", "सुगर", "ग्लूकोज", "साखर"]
-BP_WORDS = ["bp", "b p", "blood pressure", "pressure", "பிபி", "பிரஷர்", "बीपी", "बी पी", "प्रेशर", "ब्लड प्रेशर"]
-SLOT_WORDS = {"morning": ["subah", "subha", "savere", "sakal", "morning", "காலை", "kaalai"],
-              "evening": ["shaam", "sham", "raat", "sandhya", "evening", "night", "மாலை", "இரவு", "raathri"]}
+SUGAR_WORDS = locales.words("sugar")
+BP_WORDS = locales.words("bp")
+SLOT_WORDS = locales.groups("slots", ("morning", "evening"))
 
 # --------------------------------------------------------------------------- numbers
-HI_1_99 = ("ek do teen chaar paanch chhah saat aath nau das gyaarah baarah terah chaudah pandrah solah satrah athaarah "
-           "unnees bees ikkees baaees teis chaubees pachchees chhabbees sattaees atthaees untees tees ikattees battees "
-           "tetees chauntees paintees chhattees saintees adtees untaalees chaalees iktaalees bayaalees tetaalees "
-           "chavaalees paintaalees chhiyaalees saintaalees adtaalees unchaas pachaas ikyaavan baavan tirpan chauvan "
-           "pachpan chhappan sattaavan atthaavan unsath saath iksath baasath tirsath chausath painsath chhiyaasath "
-           "sadsath adsath unhattar sattar ikhattar bahattar tihattar chauhattar pachhattar chhihattar satattar "
-           "athattar unaasi assi ikyaasi bayaasi tiraasi chauraasi pachaasi chhiyaasi sataasi athaasi navaasi nabbe "
-           "ikyaanve baanve tiraanve chauraanve pachaanve chhiyaanve sattaanve atthaanve ninyaanve").split()
-assert len(HI_1_99) == 99
+NUM_WORDS: dict[str, int] = locales.mapping("numbers")
+HUNDRED = set(locales.words("hundred"))
+THOUSAND = set(locales.words("thousand"))
+CONNECTORS = set(locales.words("connectors"))
+# Words that only look like numbers in that language's answers ("do", "so" in English)
+NUMBER_SKIP = {code: set(found) for code, found in locales.table("vocab", "number_skip").items()}
 
-NUM_WORDS: dict[str, int] = {w: i + 1 for i, w in enumerate(HI_1_99)}
-NUM_WORDS.update({
-    # Hindi spelling variants
-    "char": 4, "panch": 5, "chhe": 6, "che": 6, "chah": 6, "gyarah": 11, "barah": 12, "pandra": 15, "solha": 16,
-    "atharah": 18, "unnis": 19, "bis": 20, "pachees": 25, "pachis": 25, "chalis": 40, "chaalis": 40, "pachas": 50,
-    "sath": 60, "nabbe": 90, "dus": 10, "teen": 3,
-    # Marathi
-    "don": 2, "pach": 5, "saha": 6, "daha": 10, "akra": 11, "bara": 12, "pandhra": 15, "vees": 20, "pannas": 50,
-    # Tamil romanized
-    "onnu": 1, "ondru": 1, "rendu": 2, "irandu": 2, "moonu": 3, "naalu": 4, "anju": 5, "aaru": 6, "ezhu": 7, "ettu": 8,
-    "ombodhu": 9, "onbathu": 9, "pathu": 10, "padhu": 10, "padhinonnu": 11, "panirendu": 12, "padhinanju": 15,
-    "irupathu": 20, "muppathu": 30, "naarpathu": 40, "aimbathu": 50,
-    # Tamil script
-    "ஒன்னு": 1, "ஒன்று": 1, "ரெண்டு": 2, "இரண்டு": 2, "மூணு": 3, "மூன்று": 3, "நாலு": 4, "நான்கு": 4, "அஞ்சு": 5,
-    "ஐந்து": 5, "ஆறு": 6, "ஏழு": 7, "எட்டு": 8, "ஒன்பது": 9, "பத்து": 10, "பதினொன்னு": 11, "பன்னிரண்டு": 12,
-    "பதினைந்து": 15, "இருபது": 20, "முப்பது": 30, "நாற்பது": 40, "ஐம்பது": 50,
-    # English
-    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
-    "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17,
-    "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60,
-    "seventy": 70, "eighty": 80, "ninety": 90,
-})
-NUM_WORDS.update({  # Devanagari, enough for a sugar or BP reading ("तीन सौ", "एक सौ अस्सी")
-    "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "छह": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10, "बीस": 20,
-    "तीस": 30, "चालीस": 40, "पचास": 50, "साठ": 60, "सत्तर": 70, "अस्सी": 80, "नब्बे": 90,
-})
-HUNDRED = {"सौ", "sau", "so", "hundred", "nooru", "நூறு", "shambhar", "shembhar"}
-THOUSAND = {"hazaar", "hazar", "thousand", "aayiram", "ஆயிரம்", "hajar"}
-EN_SKIP = {"do", "so", "na", "don"}
-CONNECTORS = {"and", "aur", "ani", "aani", "um"}
-
-
-ZERO = ["ek bhi nahi", "ek bhi nahin", "ek bhi nai", "ek bhi nahi bachi", "koi nahi bachi", "kuch nahi bacha",
-        "sab khatam", "none", "zero", "nothing left", "not a single", "ek pan nahi", "ekhi nahi", "shunya", "sunya",
-        "onnum illa", "onnum illai", "ஒன்னும் இல்ல", "ஒண்ணும் இல்ல", "ஒன்றும் இல்லை"]
+ZERO = locales.words("zero")
 
 
 def _number_groups(t: str, lang: str) -> list[float]:
@@ -227,7 +170,7 @@ def _number_groups(t: str, lang: str) -> list[float]:
         total, cur, found = 0, 0, False
 
     for tok in t.split():
-        if lang == "en" and tok in EN_SKIP:
+        if tok in NUMBER_SKIP.get(lang, ()):
             close()
             continue
         if found and tok in CONNECTORS:  # "two hundred and sixty", "ek sau aur bees"
@@ -242,7 +185,7 @@ def _number_groups(t: str, lang: str) -> list[float]:
                 close()
             cur += v
             found = True
-        elif tok in HUNDRED and (found or lang != "en"):
+        elif tok in HUNDRED and (found or lang != locales.BASE):
             cur = max(cur, 1) * 100
             found = True
         elif tok in THOUSAND:
@@ -274,10 +217,7 @@ def parse_number(text: str, lang: str, pick: str = "last") -> float | None:
 # --------------------------------------------------------------------------- detectors
 
 # Answers to "is it happening now?" that contain a "no" word but do not mean no.
-UNSURE_OR_ONGOING = ["pata nahi", "pata nahin", "maloom nahi", "samajh nahi", "nahi ruk", "nahi ja", "kam nahi", "gaya nahi",
-                     "abhi bhi", "thoda", "shayad", "dont know", "not sure", "maybe", "still", "a little",
-                     "पता नहीं", "मालूम नहीं", "समझ नहीं", "नहीं रुक", "नहीं जा", "अभी भी", "थोड़ा", "शायद",
-                     "தெரியல", "தெரியவில்லை", "கொஞ்சம்", "mahit nahi", "thoda thoda"]
+UNSURE_OR_ONGOING = locales.words("unsure_or_ongoing")
 
 
 def unsure_or_ongoing(text: str) -> bool:

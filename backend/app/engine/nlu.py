@@ -8,6 +8,7 @@ from concurrent.futures import FIRST_COMPLETED, wait
 
 from pydantic import ValidationError
 
+from app import locales
 from app.config import settings
 from app.engine import keywords as kw
 from app.engine import offline_nlu
@@ -45,7 +46,7 @@ def _prompt(text: str, ctx: NLUContext) -> str:
     meds = "\n".join(f"- id {m.id}: {m.brand} ({m.generic}), for {m.purpose}, looks like '{m.look}', also called {', '.join(m.aliases) or '-'}"
                      for m in ctx.medicines)
     return f"""You classify one spoken answer from an elderly Indian patient during a medicine check-in call.
-Patient's set language: {ctx.language}. They may mix Hindi/Marathi/Tamil/English, have accents, and STT may misspell words.
+Patient's set language: {ctx.language}. They may mix {'/'.join(locales.table("name").values())}, have accents, and STT may misspell words.
 Anvaya asked: "{ctx.question}"
 Current medicine id: {ctx.current_medicine_id}
 Patient's medicines:

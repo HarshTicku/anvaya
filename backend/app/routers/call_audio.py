@@ -2,16 +2,19 @@
 import os
 
 
+from app import locales
 from app.config import settings
-from app.models import Medicine
+from app.models import Medicine, Patient
 from app.providers import ProviderError, speech
 
 
 def _hints(db, call) -> list[str]:
     meds = db.query(Medicine).filter_by(patient_id=call.patient_id, active=True).all()
-    words = ["haan", "nahi", "le li", "baad mein", "goli", "dawai", "theek", "chakkar", "sugar", "BP"]
+    patient = db.get(Patient, call.patient_id)
+    own = locales.ALL.get(patient.language if patient else "", {})
+    words = list(own.get("stt_hints") or locales.ALL[locales.DEFAULT]["stt_hints"])
     for m in meds:
-        words += [m.brand, m.generic, m.purpose, m.look_hi, m.look_en, *(m.aliases or [])]
+        words += [m.brand, m.generic, m.purpose, m.look_hi, m.look_en, *(row.text for row in m.extra_looks.values()), *(m.aliases or [])]
     return [w for w in dict.fromkeys(words) if w]
 
 

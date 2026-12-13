@@ -9,6 +9,7 @@ import wave
 import httpx
 from pydantic import BaseModel
 
+from app import locales
 from app.config import settings
 from app.providers import ProviderError
 
@@ -16,7 +17,15 @@ log = logging.getLogger("anvaya.gemini")
 _client = None
 BASE = "https://generativelanguage.googleapis.com/v1beta"
 
-LANG_NAMES = {"hi": "Hindi", "ta": "Tamil", "mr": "Marathi", "en": "English"}
+LANG_NAMES = locales.table("name")
+
+
+def _scripts() -> str:
+    """"Hindi/Marathi in romanized Latin script, Tamil in Tamil script": how to write each language down."""
+    roman = [d["name"] for d in locales.ALL.values() if d["stt_script"] == "romanized"]
+    native = [f"{d['name']} in {d['name']} script" for c, d in locales.ALL.items()
+              if d["stt_script"] == "native" and c != locales.BASE]
+    return ", ".join([f"{'/'.join(roman)} in romanized Latin script"] + native)
 
 
 def available() -> bool:
@@ -94,7 +103,7 @@ def transcribe(wav: bytes, language: str, hints: list[str], **_) -> str:
         client, types, http = _get_client(15.0)
         prompt = (f"Transcribe this phone audio of an elderly Indian patient speaking mostly "
                   f"{LANG_NAMES.get(language, 'Hindi')} (may mix English). Output only the verbatim transcript, "
-                  f"Hindi/Marathi in romanized Latin script, Tamil in Tamil script. If there is no speech output nothing. "
+                  f"{_scripts()}. If there is no speech output nothing. "
                   f"Words likely to appear: {', '.join(hints[:40])}.")
         resp = _generate([prompt, types.Part.from_bytes(data=wav, mime_type="audio/wav")], dict(temperature=0), 15.0)
         return (resp.text or "").strip()
