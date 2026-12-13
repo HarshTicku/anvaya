@@ -12,7 +12,7 @@ export type Medicine = {
 export type Forecast = { medicine_id: number; brand: string; stock: number; days_left: number; runs_out_on: string | null; low: boolean };
 export type TodayItem = { medicine_id: number; brand: string; slot: string; status: string; reason: string | null };
 export type Patient = {
-  id: number; name: string; honorific: string; language: string; city: string; age: number; phone: string;
+  id: number; name: string; honorific: string; language: string; city: string; age: number; phone: string; call_channel: "phone" | "browser" | null;
   conditions: string[]; call_times: Record<string, string>; limits: Record<string, number>;
   caregivers: { id: number; name: string; relation: string; city: string }[];
   medicines: Medicine[]; forecast: Forecast[]; today: TodayItem[]; unacked_alerts: number;
@@ -22,6 +22,8 @@ export type Patient = {
 export type Alert = {
   id: number; patient_id: number; patient_name: string | null; call_id: number | null; priority: "red" | "high" | "normal";
   type: string; message: string; created_at: string; acknowledged_at: string | null;
+  notified_at: string | null;
+  notify_log: { channel: string; name: string; status: string; error?: string }[];
 };
 export type CallRow = {
   id: number; direction: string; slot: string | null; status: string; attempt: number; scheduled_at: string | null;
@@ -48,7 +50,7 @@ const patch = <T,>(path: string, body: unknown) =>
 
 export const getPatients = () => j<Patient[]>("/patients");
 export const getPatient = (id: number) => j<Patient>(`/patients/${id}`);
-export const patchPatient = (id: number, body: Partial<Pick<Patient, "call_times" | "limits" | "language" | "conditions" | "notes">>) => patch<Patient>(`/patients/${id}`, body);
+export const patchPatient = (id: number, body: Partial<Pick<Patient, "call_times" | "limits" | "language" | "conditions" | "notes" | "phone" | "call_channel">>) => patch<Patient>(`/patients/${id}`, body);
 export const getProviders = () => j<Providers>("/health/providers");
 export const startCall = (patientId: number, direction: "outbound" | "inbound") =>
   post<{ call_id: number; turn: Turn }>("/calls", { patient_id: patientId, direction });
@@ -89,7 +91,13 @@ export type Report = {
   concerns: { date: string; quote: string | null; quote_en: string | null }[];
   wellbeing: { sleep_bad_days: number; appetite_bad_days: number };
   calls: { scheduled: number; completed: number };
+  insights: Insight[];
+  pill_counts: { date: string; brand: string; expected: number; reported: number; mismatch: "more_left" | "fewer_left" | null }[];
 };
+export type Insight = {
+  kind: string; level: "watch" | "info"; title: string; detail: string; medicine_id: number | null; evidence: string[];
+};
+export const getInsights = (id: number) => j<Insight[]>(`/patients/${id}/insights`);
 
 export const LANG_NAME: Record<string, string> = { hi: "Hindi", ta: "Tamil", mr: "Marathi", en: "English" };
 export const BCP47: Record<string, string> = { hi: "hi-IN", ta: "ta-IN", mr: "mr-IN", en: "en-IN" };
@@ -97,3 +105,38 @@ export const BCP47: Record<string, string> = { hi: "hi-IN", ta: "ta-IN", mr: "mr
 export type Ack = { text: string; audio_b64: string | null; provider: string | null };
 export const getAcks = (lang: string) => j<{ items: Ack[] }>(`/ack/${lang}`).then((r) => r.items).catch(() => [] as Ack[]);
 
+
+// ---------- Family voice assistant ----------
+export type CareAction = {
+  kind: "set_stock" | "add_stock" | "set_call_time" | "set_med_times" | "set_dose" | "add_medicine" | "remove_medicine"
+    | "restore_medicine" | "set_limit" | "ring_now";
+  medicine_id?: number; value?: number; slot?: "morning" | "evening"; time?: string; times?: ("morning" | "evening")[];
+  dose?: string; name?: string; limit?: "sugar_min" | "sugar_max" | "bp_sys_min" | "bp_sys_max";
+};
+export type CareCard = { action: CareAction; title: string; before: string; after: string; warn?: string; say: string };
+export type CareSummary = {
+  text: string; lines: string[];
+  facts: {
+    period: "today" | "week" | "month"; taken?: number; total?: number; pending?: number; pct?: number; red_flags?: number;
+    missed?: { brand: string; reason: string | null; count?: number }[];
+    symptoms?: { name: string; count: number }[]; alerts_open?: number;
+    low_stock?: { brand: string; days_left: number }[]; next_call?: { slot: string; at: string };
+  };
+};
+export type AskOut = {
+  heard: string; stt_provider: string; intent: "summary" | "change" | "confirm" | "cancel" | "unclear";
+  reply: string; proposals: CareCard[]; summary?: CareSummary; audio_b64: string | null; tts_provider: string | null;
+};
+export type ApplyOut = { reply: string; done: CareCard[]; failed: string[]; undo: CareAction[]; audio_b64: string | null; patient: Patient };
+
+export async function askAssistant(pid: number, p: { audio?: Blob; text?: string; lang: string }) {
+  const fd = new FormData();
+  if (p.audio) fd.append("audio", p.audio, "ask.wav");
+  if (p.text !== undefined) fd.append("text", p.text);
+  fd.append("lang", p.lang);
+  return j<AskOut>(`/assistant/${pid}/ask`, { method: "POST", body: fd });
+}
+export const applyAssistant = (pid: number, actions: CareAction[], lang: string) =>
+  post<ApplyOut>(`/assistant/${pid}/apply`, { actions, lang });
+export const getVoiceSummary = (pid: number, period: "today" | "week" | "month", lang: string) =>
+  j<{ summary: CareSummary; reply: string; audio_b64: string | null }>(`/assistant/${pid}/summary?period=${period}&lang=${lang}`);

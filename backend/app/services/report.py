@@ -2,7 +2,8 @@ from collections import Counter, defaultdict
 from datetime import datetime, time, timedelta
 
 from app import clock
-from app.models import Alert, Call, DoseEvent, Medicine, Patient, Symptom
+from app.models import Alert, Call, DoseEvent, Medicine, Patient, StockCheck, Symptom
+from app.services import insights, stock
 
 
 def _pct(taken: int, partial: int, scheduled: int) -> int:
@@ -57,6 +58,9 @@ def build(db, patient_id: int, days: int = 30) -> dict:
     red = db.query(Alert).filter(Alert.patient_id == p.id, Alert.priority == "red", Alert.created_at >= start_dt).order_by(Alert.created_at).all()
     calls = db.query(Call).filter(Call.patient_id == p.id, Call.direction == "outbound", Call.scheduled_at >= start_dt,
                                   Call.status != "scheduled").all()
+    brands = {m.id: m.brand for m in db.query(Medicine).filter_by(patient_id=p.id)}
+    checks = db.query(StockCheck).filter(StockCheck.patient_id == p.id, StockCheck.created_at >= start_dt) \
+               .order_by(StockCheck.created_at.desc()).all()
     return {
         "patient": {"id": p.id, "name": p.name, "age": p.age, "city": p.city, "language": p.language, "conditions": p.conditions, "notes": p.notes,
                     "caregivers": [f"{c.name} ({c.relation})" for c in p.caregivers]},
@@ -72,4 +76,9 @@ def build(db, patient_id: int, days: int = 30) -> dict:
         "wellbeing": {"sleep_bad_days": len({s.created_at.date() for s in syms if s.name == "poor_sleep" or "sleep" in s.name}),
                       "appetite_bad_days": len({s.created_at.date() for s in syms if "appetite" in s.name})},
         "calls": {"scheduled": len(calls), "completed": sum(1 for c in calls if c.outcome in ("completed", "red_flag"))},
+        "insights": insights.build(db, patient_id),
+        "pill_counts": [{"date": c.created_at.date().isoformat(), "brand": brands.get(c.medicine_id, "?"),
+                         "expected": c.expected, "reported": c.reported,
+                         "mismatch": stock.count_mismatch(c.expected, c.reported)}
+                        for c in checks],
     }

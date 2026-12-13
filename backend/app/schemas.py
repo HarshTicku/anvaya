@@ -1,6 +1,7 @@
+import re
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 # ---------- NLU ----------
 Intent = Literal["yes", "no", "later", "taken", "not_taken", "partial", "pending", "reason", "wellbeing",
@@ -31,6 +32,7 @@ class NLUResult(NLUCore):
     """NLUCore + English fields. During a call these stay empty; translate_later fills quotes afterwards."""
     translation_en: str | None = None
     ack_en: str | None = None
+    source: str | None = None  # "offline" when the keyword classifier answered because no LLM could
 
 
 class MedInfo(BaseModel):
@@ -86,6 +88,16 @@ class PatientPatch(BaseModel):
     call_times: dict[str, str] | None = None
     limits: dict[str, float] | None = None
     language: Literal["hi", "ta", "mr", "en"] | None = None
+    phone: str | None = None
+    call_channel: Literal["browser", "phone"] | None = None
+
+    @field_validator("call_times")
+    @classmethod
+    def _hhmm(cls, v):
+        for slot, t in (v or {}).items():
+            if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(t)):
+                raise ValueError(f"call time for {slot!r} must be HH:MM (00:00-23:59)")
+        return v
 
 
 class TurnOut(BaseModel):
@@ -102,3 +114,31 @@ class TurnOut(BaseModel):
     patient_text: str | None = None
     stt_provider: str | None = None
     outcome: str | None = None
+    timings: dict | None = None  # where this turn's time went (ms): stt / understand / tts / db / each AI call
+
+
+# ---------- Family voice assistant ----------
+CareKind = Literal["set_stock", "add_stock", "set_call_time", "set_med_times", "set_dose", "add_medicine",
+                   "remove_medicine", "restore_medicine", "set_limit", "ring_now"]
+Slot = Literal["morning", "evening"]
+
+
+class CareAction(BaseModel):
+    """One change the family asked for. Proposed first, applied only after they confirm."""
+    kind: CareKind
+    medicine_id: int | None = None
+    value: float | None = None          # stock count / tablets added / alert limit
+    slot: Slot | None = None            # which daily call
+    time: str | None = None             # HH:MM
+    times: list[Slot] | None = None     # when a medicine is taken
+    dose: str | None = None
+    name: str | None = None             # a new medicine's name
+    limit: Literal["sugar_min", "sugar_max", "bp_sys_min", "bp_sys_max"] | None = None
+
+
+class CareParse(BaseModel):
+    """What the family member asked for: a summary, some changes, or a yes/no to the changes proposed."""
+    intent: Literal["summary", "change", "confirm", "cancel", "unclear"]
+    period: Literal["today", "week", "month"] | None = None
+    actions: list[CareAction] = Field(default_factory=list)
+    confidence: float = 0.0

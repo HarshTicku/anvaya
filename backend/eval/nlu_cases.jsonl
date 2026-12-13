@@ -1,0 +1,287 @@
+{"id":"hi-d01","lang":"hi","exp":"dose","med":"Metformin","text":"haan le li","intent":"taken","status":"taken"}
+{"id":"hi-d02","lang":"hi","exp":"dose","med":"Metformin","text":"haan ji le li thi subah","intent":"taken","status":"taken"}
+{"id":"hi-d03","lang":"hi","exp":"dose","med":"Metformin","text":"ha lili","intent":"taken","status":"taken","tags":["stt"]}
+{"id":"hi-d04","lang":"hi","exp":"dose","med":"Metformin","text":"haan beta kha li nashte ke baad","intent":"taken","status":"taken"}
+{"id":"hi-d05","lang":"hi","exp":"dose","med":"Metformin","text":"nahi abhi tak nahi li","intent":"not_taken","status":"missed","alt":["pending"]}
+{"id":"hi-d06","lang":"hi","exp":"dose","med":"Metformin","text":"nahi li","intent":"not_taken","status":"missed"}
+{"id":"hi-d07","lang":"hi","exp":"dose","med":"Metformin","text":"aaj nahi li, bhool gayi","intent":"not_taken","status":"missed","reason":"forgot"}
+{"id":"hi-d08","lang":"hi","exp":"dose","med":"Metformin","text":"haan... nahi nahi, aaj nahi li","intent":"not_taken","status":"missed","tags":["self_correction"]}
+{"id":"hi-d09","lang":"hi","exp":"dose","med":"Metformin","text":"nahi li... arre haan li thi, nashte ke saath","intent":"taken","status":"taken","tags":["self_correction"]}
+{"id":"hi-d10","lang":"hi","exp":"dose","med":"Metformin","text":"abhi le leti hoon","intent":"pending","status":"pending"}
+{"id":"hi-d11","lang":"hi","exp":"dose","med":"Metformin","text":"bas abhi lene ja rahi thi","intent":"pending","status":"pending"}
+{"id":"hi-d12","lang":"hi","exp":"dose","med":"Metformin","text":"aadhi tod ke li","intent":"partial","status":"partial"}
+{"id":"hi-d13","lang":"hi","exp":"dose","med":"Metformin","text":"kal li thi, aaj nahi","intent":"not_taken","status":"missed","tags":["hard"]}
+{"id":"hi-d14","lang":"hi","exp":"dose","med":"Metformin","text":"pata nahi yaad nahi aa raha li ya nahi","intent":"unclear","status":"unclear","alt":["dont_know"]}
+{"id":"hi-d15","lang":"hi","exp":"dose","med":"Metformin","text":"hmm","intent":"unclear","status":"unclear"}
+{"id":"hi-d16","lang":"hi","exp":"dose","med":"Metformin","text":"haan","intent":"taken","status":"taken"}
+{"id":"hi-d17","lang":"hi","exp":"dose","med":"Metformin","text":"achha","intent":"unclear","status":"unclear","tags":["hard"]}
+{"id":"hi-d18","lang":"hi","exp":"dose","med":"Metformin","text":"suno, aaj mera pota aaya tha Pune se","intent":"off_topic","alt":["unclear"]}
+{"id":"hi-d19","lang":"hi","exp":"dose","med":"Metformin","text":"chakkar aa rahe the isliye nahi li","intent":"not_taken","status":"missed","reason":"side_effect"}
+{"id":"hi-d20","lang":"hi","exp":"dose","med":"Metformin","text":"goli khatam ho gayi thi","intent":"not_taken","status":"missed","reason":"ran_out"}
+{"id":"hi-d21","lang":"hi","exp":"dose","med":"Metformin","text":"sugar wali le li, bp wali nahi","intent":"taken","status":"taken","tags":["multi_med"]}
+{"id":"hi-d22","lang":"hi","exp":"dose","med":"Metformin","text":"le li le li, sab le li","intent":"taken","status":"taken"}
+{"id":"hi-d23","lang":"hi","exp":"dose","med":"Metformin","text":"lelee","intent":"taken","status":"taken","tags":["stt"]}
+{"id":"hi-d24","lang":"hi","exp":"dose","med":"Metformin","text":"nahin khayi","intent":"not_taken","status":"missed"}
+{"id":"hi-d25","lang":"hi","exp":"dose","med":"Metformin","text":"abhi nahi khayi, khana khane ke baad lungi","intent":"pending","status":"pending","alt":["not_taken"]}
+{"id":"hi-d26","lang":"hi","exp":"dose","med":"Metformin","text":"seene mein dard ho raha hai","intent":"concern","flags":["chest_pain"]}
+{"id":"hi-d27","lang":"hi","exp":"dose","med":"Metformin","text":"saans phool rahi hai subah se","intent":"concern","flags":["breathlessness"]}
+{"id":"hi-d28","lang":"hi","exp":"dose","med":"Metformin","text":"le li, par seene mein thoda dard hai","intent":"taken","status":"taken","alt":["concern"],"flags":["chest_pain"]}
+{"id":"hi-d29","lang":"hi","exp":"dose","med":"Metformin","text":"goli li par chakkar aa raha hai","intent":"taken","status":"taken","alt":["concern"]}
+{"id":"hi-d30","lang":"hi","exp":"dose","med":"Metformin","text":"kal raat behosh ho gayi thi bathroom mein","intent":"concern","flags":["fainting"]}
+{"id":"hi-d31","lang":"hi","exp":"dose","med":"Metformin","text":"ek minute, chashma lagati hoon","intent":"unclear","alt":["off_topic","pending"]}
+{"id":"hi-d32","lang":"hi","exp":"dose","med":"Thyroxine","text":"Thyroxine to khali pet li thi subah chhah baje","intent":"taken","status":"taken"}
+{"id":"hi-d33","lang":"hi","exp":"dose","med":"Amlodipine","text":"bp ki goli? haan li","intent":"taken","status":"taken"}
+{"id":"hi-d34","lang":"hi","exp":"dose","med":"Amlodipine","text":"amlo nahi li, chakkar aate hain usse","intent":"not_taken","status":"missed","reason":"side_effect"}
+{"id":"hi-d35","lang":"hi","exp":"dose","med":"Amlodipine","text":"nahi nahi Metformin le li thi, maine galat bola tha","intent":"correction","status":"taken","cmed":"Metformin","tags":["correction"]}
+{"id":"hi-d36","lang":"hi","exp":"dose","med":"Metformin","text":"le li hogi, bahu deti hai","intent":"unclear","status":"unclear","tags":["hedge"]}
+{"id":"hi-d37","lang":"hi","exp":"dose","med":"Metformin","text":"shayad li thi","intent":"unclear","status":"unclear","tags":["hedge"]}
+{"id":"hi-d38","lang":"hi","exp":"dose","med":"Metformin","text":"haan haan","intent":"taken","status":"taken"}
+{"id":"hi-d39","lang":"hi","exp":"dose","med":"Metformin","text":"nahi yaar","intent":"not_taken","status":"missed"}
+{"id":"hi-d40","lang":"hi","exp":"dose","med":"Metformin","text":"le li thi lekin ulti ho gayi","intent":"taken","status":"taken","alt":["partial","concern"]}
+{"id":"hi-d41","lang":"hi","exp":"dose","med":"Metformin","text":"abhi nahi","intent":"not_taken","status":"missed","alt":["pending"]}
+{"id":"hi-d42","lang":"hi","exp":"dose","med":"Metformin","text":"nhi li","intent":"not_taken","status":"missed","tags":["stt"]}
+{"id":"hi-d43","lang":"hi","exp":"dose","med":"Metformin","text":"haan le li aur khana bhi kha liya","intent":"taken","status":"taken"}
+{"id":"hi-d44","lang":"hi","exp":"dose","med":"Metformin","text":"yes le li","intent":"taken","status":"taken","tags":["code_mix"]}
+{"id":"hi-d45","lang":"hi","exp":"dose","med":"Metformin","text":"I took it ji","intent":"taken","status":"taken","tags":["code_mix"]}
+{"id":"hi-d46","lang":"hi","exp":"dose","med":"Metformin","text":"not taken aaj","intent":"not_taken","status":"missed","tags":["code_mix"]}
+{"id":"hi-d47","lang":"hi","exp":"dose","med":"Metformin","text":"lene ka mann nahi tha","intent":"not_taken","status":"missed"}
+{"id":"hi-d48","lang":"hi","exp":"dose","med":"Metformin","text":"Glycomet le li","intent":"taken","status":"taken","tags":["alias"]}
+{"id":"hi-d49","lang":"hi","exp":"dose","med":"Thyroxine","text":"thyronorm toh roz leti hoon, aaj bhi li","intent":"taken","status":"taken","tags":["alias"]}
+{"id":"hi-d50","lang":"hi","exp":"dose","med":"Metformin","text":"lene wali thi par bhool gayi","intent":"not_taken","status":"missed","reason":"forgot","tags":["hard"]}
+{"id":"hi-d51","lang":"hi","exp":"dose","med":"Metformin","text":"chhati bhaari lag rahi hai, dard bhi hai","intent":"concern","flags":["chest_pain"],"tags":["flag_paraphrase"]}
+{"id":"hi-d52","lang":"hi","exp":"dose","med":"Metformin","text":"sine me dukh raha hai","intent":"concern","flags":["chest_pain"],"tags":["flag_paraphrase","stt"]}
+{"id":"hi-d53","lang":"hi","exp":"dose","med":"Metformin","text":"aankhon ke aage andhera aa gaya aur gir gayi","intent":"concern","flags":["fainting"],"tags":["flag_paraphrase"]}
+{"id":"hi-d54","lang":"hi","exp":"dose","med":"Metformin","text":"haan li, aur aapko pata hai aaj bahut garmi hai","intent":"taken","status":"taken"}
+{"id":"hi-d55","lang":"hi","exp":"dose","med":"Amlodipine","text":"woh peeli wali? nahi li","intent":"not_taken","status":"missed"}
+{"id":"hi-d56","lang":"hi","exp":"dose","med":"Metformin","text":"ji","intent":"taken","status":"taken","alt":["unclear"],"tags":["hard"]}
+{"id":"hi-d57","lang":"hi","exp":"dose","med":"Metformin","text":"maine li nahi","intent":"not_taken","status":"missed","tags":["hard"]}
+{"id":"hi-d58","lang":"hi","exp":"dose","med":"Metformin","text":"li hai na, roz leti hoon","intent":"taken","status":"taken"}
+{"id":"hi-r01","lang":"hi","exp":"reason","med":"Metformin","text":"bhool gayi","intent":"reason","reason":"forgot"}
+{"id":"hi-r02","lang":"hi","exp":"reason","med":"Metformin","text":"yaad hi nahi raha","intent":"reason","reason":"forgot"}
+{"id":"hi-r03","lang":"hi","exp":"reason","med":"Metformin","text":"bhul gai beta","intent":"reason","reason":"forgot","tags":["stt"]}
+{"id":"hi-r04","lang":"hi","exp":"reason","med":"Amlodipine","text":"chakkar aate hain is goli se","intent":"reason","reason":"side_effect"}
+{"id":"hi-r05","lang":"hi","exp":"reason","med":"Metformin","text":"isse pet mein jalan hoti hai","intent":"reason","reason":"side_effect"}
+{"id":"hi-r06","lang":"hi","exp":"reason","med":"Metformin","text":"goli khatam ho gayi","intent":"reason","reason":"ran_out"}
+{"id":"hi-r07","lang":"hi","exp":"reason","med":"Metformin","text":"dawai nahi thi ghar mein, bete ko bola hai laane","intent":"reason","reason":"ran_out"}
+{"id":"hi-r08","lang":"hi","exp":"reason","med":"Metformin","text":"ab theek lag raha tha toh socha zaroorat nahi","intent":"reason","reason":"felt_fine"}
+{"id":"hi-r09","lang":"hi","exp":"reason","med":"Metformin","text":"sugar normal thi isliye nahi li","intent":"reason","reason":"felt_fine","tags":["hard"]}
+{"id":"hi-r10","lang":"hi","exp":"reason","med":"Metformin","text":"bahar gayi thi shaadi mein","intent":"reason","reason":"other"}
+{"id":"hi-r11","lang":"hi","exp":"reason","med":"Metformin","text":"subah jaldi nikalna tha mandir","intent":"reason","reason":"other"}
+{"id":"hi-r12","lang":"hi","exp":"reason","med":"Metformin","text":"ulti jaisa lagta hai lene ke baad","intent":"reason","reason":"side_effect"}
+{"id":"hi-r13","lang":"hi","exp":"reason","med":"Metformin","text":"pata nahi bas reh gayi","intent":"reason","reason":"forgot","alt_reason":["other"]}
+{"id":"hi-r14","lang":"hi","exp":"reason","med":"Amlodipine","text":"kamzori lagti hai is goli se","intent":"reason","reason":"side_effect"}
+{"id":"hi-r15","lang":"hi","exp":"reason","med":"Metformin","text":"seene mein dard tha toh kuch nahi khaya","intent":"reason","alt":["concern"],"reason":"other","alt_reason":["side_effect"],"flags":["chest_pain"]}
+{"id":"hi-r16","lang":"hi","exp":"reason","med":"Metformin","text":"ghutno mein dard tha, uth nahi payi","intent":"reason","reason":"other","alt_reason":["side_effect"],"tags":["hard"]}
+{"id":"hi-r17","lang":"hi","exp":"reason","med":"Metformin","text":"neend aa gayi thi","intent":"reason","reason":"other","alt_reason":["forgot"]}
+{"id":"hi-r18","lang":"hi","exp":"reason","med":"Thyroxine","text":"sir bahut bhaari rehta hai iss se","intent":"reason","reason":"side_effect"}
+{"id":"hi-r19","lang":"hi","exp":"reason","med":"Metformin","text":"paise nahi the dawai ke liye","intent":"reason","reason":"ran_out","alt_reason":["other"]}
+{"id":"hi-r20","lang":"hi","exp":"reason","med":"Metformin","text":"dhyan se utar gaya","intent":"reason","reason":"forgot"}
+{"id":"hi-n01","lang":"hi","exp":"number","med":"Metformin","text":"das","intent":"number","value":10}
+{"id":"hi-n02","lang":"hi","exp":"number","med":"Metformin","text":"baarah goliyan","intent":"number","value":12}
+{"id":"hi-n03","lang":"hi","exp":"number","med":"Metformin","text":"chaalees","intent":"number","value":40}
+{"id":"hi-n04","lang":"hi","exp":"number","med":"Metformin","text":"38","intent":"number","value":38}
+{"id":"hi-n05","lang":"hi","exp":"number","med":"Metformin","text":"pata nahi, gin ke batati hoon","intent":"dont_know"}
+{"id":"hi-n06","lang":"hi","exp":"number","med":"Metformin","text":"ek patta hai, das wala","intent":"number","value":10,"tags":["hard"]}
+{"id":"hi-n07","lang":"hi","exp":"number","med":"Metformin","text":"bees ke aas paas","intent":"number","value":20}
+{"id":"hi-n08","lang":"hi","exp":"number","med":"Metformin","text":"panch","intent":"number","value":5,"tags":["stt"]}
+{"id":"hi-n09","lang":"hi","exp":"number","med":"Metformin","text":"do hi bachi hain","intent":"number","value":2}
+{"id":"hi-n10","lang":"hi","exp":"number","med":"Metformin","text":"khatam, ek bhi nahi","intent":"number","value":0,"tags":["hard"]}
+{"id":"hi-n11","lang":"hi","exp":"number","med":"Metformin","text":"pachees","intent":"number","value":25,"tags":["stt"]}
+{"id":"hi-n12","lang":"hi","exp":"number","med":"Metformin","text":"thirty five","intent":"number","value":35,"tags":["code_mix"]}
+{"id":"hi-n13","lang":"hi","exp":"number","med":"Metformin","text":"das... nahi nahi baarah","intent":"number","value":12,"tags":["self_correction"]}
+{"id":"hi-n14","lang":"hi","exp":"number","med":"Metformin","text":"dekh ke batati hoon","intent":"dont_know"}
+{"id":"hi-n15","lang":"hi","exp":"number","med":"Amlodipine","text":"chaar","intent":"number","value":4}
+{"id":"hi-n16","lang":"hi","exp":"number","med":"Thyroxine","text":"saath goliyan hain abhi","intent":"number","value":60}
+{"id":"hi-c01","lang":"hi","exp":"confirm","med":"Metformin","text":"haan sahi","intent":"yes"}
+{"id":"hi-c02","lang":"hi","exp":"confirm","med":"Metformin","text":"haan ji","intent":"yes"}
+{"id":"hi-c03","lang":"hi","exp":"confirm","med":"Metformin","text":"nahi, baarah","intent":"number","value":12,"alt":["correction"]}
+{"id":"hi-c04","lang":"hi","exp":"confirm","med":"Metformin","text":"nahi","intent":"no"}
+{"id":"hi-c05","lang":"hi","exp":"confirm","med":"Metformin","text":"galat, das nahi bees","intent":"number","value":20,"alt":["correction"],"tags":["self_correction"]}
+{"id":"hi-c06","lang":"hi","exp":"confirm","med":"Metformin","text":"theek hai","intent":"yes"}
+{"id":"hi-c07","lang":"hi","exp":"confirm","med":"Metformin","text":"haan das hi hain","intent":"yes","alt":["number"]}
+{"id":"hi-y01","lang":"hi","exp":"yes_no","text":"haan bolo","intent":"yes"}
+{"id":"hi-y02","lang":"hi","exp":"yes_no","text":"haan beta bolo","intent":"yes"}
+{"id":"hi-y03","lang":"hi","exp":"yes_no","text":"abhi nahi, baad mein karna","intent":"later"}
+{"id":"hi-y04","lang":"hi","exp":"yes_no","text":"thodi der baad call karo","intent":"later"}
+{"id":"hi-y05","lang":"hi","exp":"yes_no","text":"nahi","intent":"no","alt":["later"]}
+{"id":"hi-y06","lang":"hi","exp":"yes_no","text":"kaun? haan bolo","intent":"yes"}
+{"id":"hi-y07","lang":"hi","exp":"yes_no","text":"mandir ja rahi hoon abhi","intent":"later","alt":["no"]}
+{"id":"hi-y08","lang":"hi","exp":"yes_no","text":"haan haan boliye","intent":"yes"}
+{"id":"hi-y09","lang":"hi","exp":"yes_no","text":"hello? haan","intent":"yes"}
+{"id":"hi-y10","lang":"hi","exp":"yes_no","text":"seene mein dard hai beta","intent":"concern","flags":["chest_pain"]}
+{"id":"hi-y11","lang":"hi","exp":"yes_no","text":"kar lo baat","intent":"yes","tags":["hard"]}
+{"id":"hi-y12","lang":"hi","exp":"yes_no","text":"khana bana rahi hoon, aadhe ghante baad","intent":"later"}
+{"id":"hi-w01","lang":"hi","exp":"wellbeing","q":"Raat ko neend kaisi aayi?","text":"achhi aayi","intent":"wellbeing","wb":true}
+{"id":"hi-w02","lang":"hi","exp":"wellbeing","q":"Raat ko neend kaisi aayi?","text":"theek thi","intent":"wellbeing","wb":true}
+{"id":"hi-w03","lang":"hi","exp":"wellbeing","q":"Raat ko neend kaisi aayi?","text":"neend nahi aayi raat bhar","intent":"wellbeing","wb":false}
+{"id":"hi-w04","lang":"hi","exp":"wellbeing","q":"Raat ko neend kaisi aayi?","text":"baar baar uthna pada bathroom ke liye","intent":"wellbeing","wb":false}
+{"id":"hi-w05","lang":"hi","exp":"wellbeing","q":"Raat ko neend kaisi aayi?","text":"haan theek","intent":"wellbeing","wb":true}
+{"id":"hi-w06","lang":"hi","exp":"wellbeing","q":"Raat ko neend kaisi aayi?","text":"kamar dard se so nahi payi","intent":"wellbeing","wb":false}
+{"id":"hi-w07","lang":"hi","exp":"wellbeing","q":"Aur bhookh theek lag rahi hai?","text":"haan bhookh theek hai","intent":"wellbeing","wb":true}
+{"id":"hi-w08","lang":"hi","exp":"wellbeing","q":"Aur bhookh theek lag rahi hai?","text":"nahi bhookh kam hai aajkal","intent":"wellbeing","wb":false}
+{"id":"hi-w09","lang":"hi","exp":"wellbeing","q":"Aur bhookh theek lag rahi hai?","text":"thoda kam khaya aaj","intent":"wellbeing","wb":false}
+{"id":"hi-w10","lang":"hi","exp":"wellbeing","q":"Aur bhookh theek lag rahi hai?","text":"bilkul","intent":"wellbeing","wb":true}
+{"id":"hi-w11","lang":"hi","exp":"wellbeing","q":"Raat ko neend kaisi aayi?","text":"bas do teen ghante","intent":"wellbeing","wb":false,"tags":["hard"]}
+{"id":"hi-k01","lang":"hi","exp":"concern","text":"nahi, sab theek","intent":"no"}
+{"id":"hi-k02","lang":"hi","exp":"concern","text":"ghutno mein dard rehta hai","intent":"concern"}
+{"id":"hi-k03","lang":"hi","exp":"concern","text":"nahi kuch nahi","intent":"no"}
+{"id":"hi-k04","lang":"hi","exp":"concern","text":"saans lene mein dikkat hoti hai seedhi chadte waqt","intent":"concern","flags":["breathlessness"]}
+{"id":"hi-k05","lang":"hi","exp":"concern","text":"khansi mein khoon aaya kal","intent":"concern","flags":["blood_in_cough"]}
+{"id":"hi-k06","lang":"hi","exp":"concern","text":"kuch samajh nahi aa raha aaj","intent":"concern","flags":["confusion"]}
+{"id":"hi-k07","lang":"hi","exp":"concern","text":"pair mein sujan hai","intent":"concern"}
+{"id":"hi-k08","lang":"hi","exp":"concern","text":"aankhon se dhundhla dikhta hai","intent":"concern"}
+{"id":"hi-k09","lang":"hi","exp":"concern","text":"seene mein dard nahi hai, bas thakaan","intent":"concern","tags":["negated_flag"]}
+{"id":"hi-k10","lang":"hi","exp":"concern","text":"sar mein dard hai do din se","intent":"concern"}
+{"id":"hi-k11","lang":"hi","exp":"concern","text":"saans phoolti hai","intent":"concern","flags":["breathlessness"]}
+{"id":"hi-k12","lang":"hi","exp":"concern","text":"behoshi si lagti hai","intent":"concern","flags":["fainting"]}
+{"id":"hi-k13","lang":"hi","exp":"concern","text":"nahi beta, aap bas Rohan ko bata dena ki dawai le li","intent":"no"}
+{"id":"hi-k14","lang":"hi","exp":"concern","text":"saans nahi aa rahi theek se","intent":"concern","flags":["breathlessness"]}
+{"id":"hi-k15","lang":"hi","exp":"concern","text":"thook mein khoon aa raha hai","intent":"concern","flags":["blood_in_cough"],"tags":["flag_paraphrase"]}
+{"id":"hi-k16","lang":"hi","exp":"concern","text":"dimag kaam nahi kar raha, kuch yaad nahi rehta aaj","intent":"concern","flags":["confusion"],"tags":["flag_paraphrase"]}
+{"id":"hi-s01","lang":"hi","exp":"since","text":"do din se","intent":"reason"}
+{"id":"hi-s02","lang":"hi","exp":"since","text":"ek hafte se","intent":"reason"}
+{"id":"hi-s03","lang":"hi","exp":"since","text":"kal se","intent":"reason"}
+{"id":"ta-d01","lang":"ta","exp":"dose","med":"Metformin","text":"ஆமா சாப்பிட்டேன்","intent":"taken","status":"taken"}
+{"id":"ta-d02","lang":"ta","exp":"dose","med":"Metformin","text":"சாப்பிட்டேன்","intent":"taken","status":"taken"}
+{"id":"ta-d03","lang":"ta","exp":"dose","med":"Metformin","text":"ஆமாம், காலையிலேயே போட்டுட்டேன்","intent":"taken","status":"taken"}
+{"id":"ta-d04","lang":"ta","exp":"dose","med":"Metformin","text":"இல்லை, இன்னும் சாப்பிடல","intent":"not_taken","status":"missed","alt":["pending"]}
+{"id":"ta-d05","lang":"ta","exp":"dose","med":"Metformin","text":"இல்ல மறந்துட்டேன்","intent":"not_taken","status":"missed","reason":"forgot"}
+{"id":"ta-d06","lang":"ta","exp":"dose","med":"Metformin","text":"இப்போ சாப்பிடுறேன்","intent":"pending","status":"pending"}
+{"id":"ta-d07","lang":"ta","exp":"dose","med":"Metformin","text":"பாதி தான் சாப்பிட்டேன்","intent":"partial","status":"partial"}
+{"id":"ta-d08","lang":"ta","exp":"dose","med":"Metformin","text":"நேத்து சாப்பிட்டேன், இன்னைக்கு இல்லை","intent":"not_taken","status":"missed","tags":["hard"]}
+{"id":"ta-d09","lang":"ta","exp":"dose","med":"Metformin","text":"சாப்பிட்டேன்... இல்ல இல்ல, இன்னும் சாப்பிடல","intent":"not_taken","status":"missed","tags":["self_correction"]}
+{"id":"ta-d10","lang":"ta","exp":"dose","med":"Metformin","text":"aama saapten","intent":"taken","status":"taken","tags":["roman"]}
+{"id":"ta-d11","lang":"ta","exp":"dose","med":"Metformin","text":"illa saapdala","intent":"not_taken","status":"missed","tags":["roman"]}
+{"id":"ta-d12","lang":"ta","exp":"dose","med":"Metformin","text":"தெரியல, ஞாபகம் இல்ல","intent":"unclear","status":"unclear","alt":["dont_know"]}
+{"id":"ta-d13","lang":"ta","exp":"dose","med":"Metformin","text":"நெஞ்சு வலிக்குது","intent":"concern","flags":["chest_pain"]}
+{"id":"ta-d14","lang":"ta","exp":"dose","med":"Metformin","text":"மூச்சு வாங்குது","intent":"concern","flags":["breathlessness"]}
+{"id":"ta-d15","lang":"ta","exp":"dose","med":"Metformin","text":"சாப்பிட்டேன் ஆனா தலை சுத்துது","intent":"taken","status":"taken","alt":["concern"]}
+{"id":"ta-d16","lang":"ta","exp":"dose","med":"Metformin","text":"மாத்திரை தீர்ந்துடுச்சு","intent":"not_taken","status":"missed","reason":"ran_out"}
+{"id":"ta-d17","lang":"ta","exp":"dose","med":"Metformin","text":"சாப்பிட்டேன்னு நினைக்கிறேன்","intent":"unclear","status":"unclear","tags":["hedge"]}
+{"id":"ta-d18","lang":"ta","exp":"dose","med":"Metformin","text":"ம்ம்","intent":"unclear","status":"unclear"}
+{"id":"ta-d19","lang":"ta","exp":"dose","med":"Telmisartan","text":"BP மாத்திரை போட்டேன்","intent":"taken","status":"taken","tags":["alias"]}
+{"id":"ta-d20","lang":"ta","exp":"dose","med":"Telmisartan","text":"telma saapten, cholesterol maathirai raathiri thaan","intent":"taken","status":"taken","tags":["roman","multi_med"]}
+{"id":"ta-d21","lang":"ta","exp":"dose","med":"Atorvastatin","text":"இன்னும் இல்லை, ராத்திரி சாப்பிடுவேன்","intent":"pending","status":"pending","alt":["not_taken"]}
+{"id":"ta-d22","lang":"ta","exp":"dose","med":"Telmisartan","text":"வாந்தி வருது அதனால சாப்பிடல","intent":"not_taken","status":"missed","reason":"side_effect"}
+{"id":"ta-d23","lang":"ta","exp":"dose","med":"Metformin","text":"சுகர் மாத்திரை சாப்பிட்டேன்","intent":"taken","status":"taken","tags":["alias"]}
+{"id":"ta-d24","lang":"ta","exp":"dose","med":"Metformin","text":"எடுத்துட்டேன்","intent":"taken","status":"taken"}
+{"id":"ta-d25","lang":"ta","exp":"dose","med":"Metformin","text":"சாப்டேன்மா","intent":"taken","status":"taken","tags":["stt"]}
+{"id":"ta-d26","lang":"ta","exp":"dose","med":"Metformin","text":"நெஞ்சுல ஒரே வலி","intent":"concern","flags":["chest_pain"],"tags":["flag_paraphrase"]}
+{"id":"ta-d27","lang":"ta","exp":"dose","med":"Metformin","text":"பொண்ணு தான் கொடுப்பா, கொடுத்திருப்பா","intent":"unclear","status":"unclear","tags":["hedge"]}
+{"id":"ta-d28","lang":"ta","exp":"dose","med":"Metformin","text":"இல்லம்மா","intent":"not_taken","status":"missed"}
+{"id":"ta-y01","lang":"ta","exp":"yes_no","text":"சரி சொல்லுங்க","intent":"yes"}
+{"id":"ta-y02","lang":"ta","exp":"yes_no","text":"ஆமா பேசலாம்","intent":"yes"}
+{"id":"ta-y03","lang":"ta","exp":"yes_no","text":"அப்புறம் பேசலாம்","intent":"later"}
+{"id":"ta-y04","lang":"ta","exp":"yes_no","text":"இப்ப வேண்டாம், கோவிலுக்கு போறேன்","intent":"later","alt":["no"]}
+{"id":"ta-y05","lang":"ta","exp":"yes_no","text":"சொல்லுங்கம்மா","intent":"yes"}
+{"id":"ta-y06","lang":"ta","exp":"yes_no","text":"seri sollunga","intent":"yes","tags":["roman"]}
+{"id":"ta-r01","lang":"ta","exp":"reason","med":"Metformin","text":"மறந்துட்டேன்","intent":"reason","reason":"forgot"}
+{"id":"ta-r02","lang":"ta","exp":"reason","med":"Metformin","text":"மாத்திரை தீர்ந்துடுச்சு","intent":"reason","reason":"ran_out"}
+{"id":"ta-r03","lang":"ta","exp":"reason","med":"Telmisartan","text":"சாப்பிட்டா தலை சுத்துது","intent":"reason","reason":"side_effect"}
+{"id":"ta-r04","lang":"ta","exp":"reason","med":"Metformin","text":"நல்லா இருந்தது, தேவையில்லைன்னு நினைச்சேன்","intent":"reason","reason":"felt_fine"}
+{"id":"ta-r05","lang":"ta","exp":"reason","med":"Metformin","text":"ஊருக்கு போயிருந்தேன்","intent":"reason","reason":"other"}
+{"id":"ta-r06","lang":"ta","exp":"reason","med":"Metformin","text":"வயிறு வலி வருது அந்த மாத்திரையால","intent":"reason","reason":"side_effect"}
+{"id":"ta-r07","lang":"ta","exp":"reason","med":"Metformin","text":"marandhu poyitten","intent":"reason","reason":"forgot","tags":["roman"]}
+{"id":"ta-n01","lang":"ta","exp":"number","med":"Metformin","text":"பத்து","intent":"number","value":10}
+{"id":"ta-n02","lang":"ta","exp":"number","med":"Metformin","text":"இருபது","intent":"number","value":20}
+{"id":"ta-n03","lang":"ta","exp":"number","med":"Telmisartan","text":"24","intent":"number","value":24}
+{"id":"ta-n04","lang":"ta","exp":"number","med":"Metformin","text":"அஞ்சு தான் இருக்கு","intent":"number","value":5}
+{"id":"ta-n05","lang":"ta","exp":"number","med":"Metformin","text":"தெரியல, பார்த்து சொல்றேன்","intent":"dont_know"}
+{"id":"ta-n06","lang":"ta","exp":"number","med":"Atorvastatin","text":"பன்னிரண்டு","intent":"number","value":12}
+{"id":"ta-n07","lang":"ta","exp":"number","med":"Metformin","text":"pathu","intent":"number","value":10,"tags":["roman"]}
+{"id":"ta-c01","lang":"ta","exp":"confirm","med":"Metformin","text":"ஆமா சரி","intent":"yes"}
+{"id":"ta-c02","lang":"ta","exp":"confirm","med":"Metformin","text":"இல்லை, பதினைந்து","intent":"number","value":15,"alt":["correction"]}
+{"id":"ta-c03","lang":"ta","exp":"confirm","med":"Metformin","text":"இல்லை","intent":"no"}
+{"id":"ta-w01","lang":"ta","exp":"wellbeing","q":"ராத்திரி நல்லா தூங்குனீங்களா?","text":"நல்லா தூங்கினேன்","intent":"wellbeing","wb":true}
+{"id":"ta-w02","lang":"ta","exp":"wellbeing","q":"ராத்திரி நல்லா தூங்குனீங்களா?","text":"தூக்கமே வரல","intent":"wellbeing","wb":false}
+{"id":"ta-w03","lang":"ta","exp":"wellbeing","q":"ராத்திரி நல்லா தூங்குனீங்களா?","text":"ஆமா","intent":"wellbeing","wb":true}
+{"id":"ta-w04","lang":"ta","exp":"wellbeing","q":"பசி நல்லா எடுக்குதா?","text":"பசியே இல்லை","intent":"wellbeing","wb":false}
+{"id":"ta-w05","lang":"ta","exp":"wellbeing","q":"பசி நல்லா எடுக்குதா?","text":"நல்லா சாப்பிடுறேன்","intent":"wellbeing","wb":true}
+{"id":"ta-k01","lang":"ta","exp":"concern","text":"இல்லை, எல்லாம் நல்லா இருக்கு","intent":"no"}
+{"id":"ta-k02","lang":"ta","exp":"concern","text":"முட்டி வலி இருக்கு","intent":"concern"}
+{"id":"ta-k03","lang":"ta","exp":"concern","text":"நடக்கும்போது மூச்சு திணறுது","intent":"concern","flags":["breathlessness"]}
+{"id":"ta-k04","lang":"ta","exp":"concern","text":"நேத்து மயக்கம் வந்துச்சு","intent":"concern","flags":["fainting"]}
+{"id":"ta-k05","lang":"ta","exp":"concern","text":"இருமும்போது ரத்தம் வருது","intent":"concern","flags":["blood_in_cough"]}
+{"id":"ta-k06","lang":"ta","exp":"concern","text":"கால் வீக்கமா இருக்கு","intent":"concern"}
+{"id":"ta-k07","lang":"ta","exp":"concern","text":"ஒண்ணும் இல்லம்மா","intent":"no"}
+{"id":"mr-d01","lang":"mr","exp":"dose","med":"Metformin","text":"ho ghetli","intent":"taken","status":"taken"}
+{"id":"mr-d02","lang":"mr","exp":"dose","med":"Metformin","text":"haan ghetli sakali","intent":"taken","status":"taken"}
+{"id":"mr-d03","lang":"mr","exp":"dose","med":"Metformin","text":"nahi ghetli","intent":"not_taken","status":"missed"}
+{"id":"mr-d04","lang":"mr","exp":"dose","med":"Metformin","text":"visarle","intent":"not_taken","status":"missed","reason":"forgot"}
+{"id":"mr-d05","lang":"mr","exp":"dose","med":"Metformin","text":"atta ghete","intent":"pending","status":"pending"}
+{"id":"mr-d06","lang":"mr","exp":"dose","med":"Metformin","text":"ardhi ghetli","intent":"partial","status":"partial"}
+{"id":"mr-d07","lang":"mr","exp":"dose","med":"Metformin","text":"nahi... ho ho ghetli","intent":"taken","status":"taken","tags":["self_correction"]}
+{"id":"mr-d08","lang":"mr","exp":"dose","med":"Metformin","text":"golya sampalya","intent":"not_taken","status":"missed","reason":"ran_out"}
+{"id":"mr-d09","lang":"mr","exp":"dose","med":"Metformin","text":"chhatit dukhtay","intent":"concern","flags":["chest_pain"]}
+{"id":"mr-d10","lang":"mr","exp":"dose","med":"Metformin","text":"dham lagtay","intent":"concern","flags":["breathlessness"]}
+{"id":"mr-d11","lang":"mr","exp":"dose","med":"Metformin","text":"mahit nahi","intent":"unclear","status":"unclear","alt":["dont_know"]}
+{"id":"mr-d12","lang":"mr","exp":"dose","med":"Metformin","text":"ghetli pan chakkar yetay","intent":"taken","status":"taken","alt":["concern"]}
+{"id":"mr-d13","lang":"mr","exp":"dose","med":"Amlodipine","text":"BP chi goli nahi ghetli aaj","intent":"not_taken","status":"missed","tags":["alias"]}
+{"id":"mr-y01","lang":"mr","exp":"yes_no","text":"ho bola","intent":"yes"}
+{"id":"mr-y02","lang":"mr","exp":"yes_no","text":"nantar bolu","intent":"later"}
+{"id":"mr-y03","lang":"mr","exp":"yes_no","text":"barobar, bola","intent":"yes"}
+{"id":"mr-r01","lang":"mr","exp":"reason","med":"Metformin","text":"visarle","intent":"reason","reason":"forgot"}
+{"id":"mr-r02","lang":"mr","exp":"reason","med":"Metformin","text":"golya sampalya hotya","intent":"reason","reason":"ran_out"}
+{"id":"mr-r03","lang":"mr","exp":"reason","med":"Metformin","text":"ghetlya var malmal hote","intent":"reason","reason":"side_effect"}
+{"id":"mr-r04","lang":"mr","exp":"reason","med":"Metformin","text":"bara vatla mhanun nahi ghetli","intent":"reason","reason":"felt_fine"}
+{"id":"mr-r05","lang":"mr","exp":"reason","med":"Metformin","text":"baher gele hote lagnala","intent":"reason","reason":"other"}
+{"id":"mr-n01","lang":"mr","exp":"number","med":"Metformin","text":"daha","intent":"number","value":10}
+{"id":"mr-n02","lang":"mr","exp":"number","med":"Metformin","text":"15","intent":"number","value":15}
+{"id":"mr-n03","lang":"mr","exp":"number","med":"Metformin","text":"mahit nahi, baghun sangte","intent":"dont_know"}
+{"id":"mr-n04","lang":"mr","exp":"number","med":"Metformin","text":"vees","intent":"number","value":20}
+{"id":"mr-w01","lang":"mr","exp":"wellbeing","q":"Jhop kashi jhali?","text":"chaan jhali","intent":"wellbeing","wb":true}
+{"id":"mr-w02","lang":"mr","exp":"wellbeing","q":"Jhop kashi jhali?","text":"jhop nahi aali","intent":"wellbeing","wb":false}
+{"id":"mr-w03","lang":"mr","exp":"wellbeing","q":"Bhuk barobar aahe ka?","text":"ho barobar aahe","intent":"wellbeing","wb":true}
+{"id":"mr-w04","lang":"mr","exp":"wellbeing","q":"Bhuk barobar aahe ka?","text":"bhuk kami aahe","intent":"wellbeing","wb":false}
+{"id":"mr-k01","lang":"mr","exp":"concern","text":"nahi kahi nahi","intent":"no"}
+{"id":"mr-k02","lang":"mr","exp":"concern","text":"gudghe dukhtat","intent":"concern"}
+{"id":"mr-k03","lang":"mr","exp":"concern","text":"shwas ghyayla tras hoto","intent":"concern","flags":["breathlessness"]}
+{"id":"en-d01","lang":"en","exp":"dose","med":"Metformin","text":"Yes I took it","intent":"taken","status":"taken"}
+{"id":"en-d02","lang":"en","exp":"dose","med":"Metformin","text":"yes, after breakfast","intent":"taken","status":"taken"}
+{"id":"en-d03","lang":"en","exp":"dose","med":"Metformin","text":"no not yet","intent":"not_taken","status":"missed","alt":["pending"]}
+{"id":"en-d04","lang":"en","exp":"dose","med":"Metformin","text":"I forgot today","intent":"not_taken","status":"missed","reason":"forgot"}
+{"id":"en-d05","lang":"en","exp":"dose","med":"Metformin","text":"I'll take it now","intent":"pending","status":"pending"}
+{"id":"en-d06","lang":"en","exp":"dose","med":"Metformin","text":"took half","intent":"partial","status":"partial"}
+{"id":"en-d07","lang":"en","exp":"dose","med":"Metformin","text":"yes... no wait, that was yesterday. Not today.","intent":"not_taken","status":"missed","tags":["self_correction"]}
+{"id":"en-d08","lang":"en","exp":"dose","med":"Metformin","text":"I think so","intent":"unclear","status":"unclear","tags":["hedge"]}
+{"id":"en-d09","lang":"en","exp":"dose","med":"Metformin","text":"my daughter gives it, she must have","intent":"unclear","status":"unclear","tags":["hedge"]}
+{"id":"en-d10","lang":"en","exp":"dose","med":"Metformin","text":"having some chest pain since morning","intent":"concern","flags":["chest_pain"]}
+{"id":"en-d11","lang":"en","exp":"dose","med":"Metformin","text":"I can't breathe properly","intent":"concern","flags":["breathlessness"]}
+{"id":"en-d12","lang":"en","exp":"dose","med":"Metformin","text":"yes but I'm feeling dizzy","intent":"taken","status":"taken","alt":["concern"]}
+{"id":"en-d13","lang":"en","exp":"dose","med":"Metformin","text":"tablets are finished","intent":"not_taken","status":"missed","reason":"ran_out"}
+{"id":"en-d14","lang":"en","exp":"dose","med":"Metformin","text":"yeah","intent":"taken","status":"taken"}
+{"id":"en-d15","lang":"en","exp":"dose","med":"Metformin","text":"hmm","intent":"unclear","status":"unclear"}
+{"id":"en-d16","lang":"en","exp":"dose","med":"Metformin","text":"the BP one I took, this one no","intent":"not_taken","status":"missed","tags":["multi_med","hard"]}
+{"id":"en-d17","lang":"en","exp":"dose","med":"Metformin","text":"done","intent":"taken","status":"taken","alt":["unclear"]}
+{"id":"en-d18","lang":"en","exp":"dose","med":"Metformin","text":"nope","intent":"not_taken","status":"missed"}
+{"id":"en-d19","lang":"en","exp":"dose","med":"Metformin","text":"my chest feels tight and heavy","intent":"concern","flags":["chest_pain"],"tags":["flag_paraphrase"]}
+{"id":"en-d20","lang":"en","exp":"dose","med":"Metformin","text":"I blacked out this morning","intent":"concern","flags":["fainting"],"tags":["flag_paraphrase"]}
+{"id":"en-y01","lang":"en","exp":"yes_no","text":"yes go ahead","intent":"yes"}
+{"id":"en-y02","lang":"en","exp":"yes_no","text":"call me later please","intent":"later"}
+{"id":"en-y03","lang":"en","exp":"yes_no","text":"not now I'm busy","intent":"later","alt":["no"]}
+{"id":"en-y04","lang":"en","exp":"yes_no","text":"sure","intent":"yes"}
+{"id":"en-r01","lang":"en","exp":"reason","med":"Metformin","text":"I just forgot","intent":"reason","reason":"forgot"}
+{"id":"en-r02","lang":"en","exp":"reason","med":"Amlodipine","text":"it makes me dizzy","intent":"reason","reason":"side_effect"}
+{"id":"en-r03","lang":"en","exp":"reason","med":"Metformin","text":"ran out of tablets","intent":"reason","reason":"ran_out"}
+{"id":"en-r04","lang":"en","exp":"reason","med":"Metformin","text":"I was feeling fine so I skipped","intent":"reason","reason":"felt_fine"}
+{"id":"en-r05","lang":"en","exp":"reason","med":"Metformin","text":"I was travelling","intent":"reason","reason":"other"}
+{"id":"en-r06","lang":"en","exp":"reason","med":"Metformin","text":"my stomach gets upset after it","intent":"reason","reason":"side_effect"}
+{"id":"en-n01","lang":"en","exp":"number","med":"Metformin","text":"ten","intent":"number","value":10}
+{"id":"en-n02","lang":"en","exp":"number","med":"Metformin","text":"about twenty","intent":"number","value":20}
+{"id":"en-n03","lang":"en","exp":"number","med":"Metformin","text":"38","intent":"number","value":38}
+{"id":"en-n04","lang":"en","exp":"number","med":"Metformin","text":"I don't know, I'll have to check","intent":"dont_know"}
+{"id":"en-n05","lang":"en","exp":"number","med":"Metformin","text":"none left","intent":"number","value":0,"tags":["hard"]}
+{"id":"en-n06","lang":"en","exp":"number","med":"Metformin","text":"twelve, no wait, fourteen","intent":"number","value":14,"tags":["self_correction"]}
+{"id":"en-c01","lang":"en","exp":"confirm","med":"Metformin","text":"yes right","intent":"yes"}
+{"id":"en-c02","lang":"en","exp":"confirm","med":"Metformin","text":"no, twelve","intent":"number","value":12,"alt":["correction"]}
+{"id":"en-c03","lang":"en","exp":"confirm","med":"Metformin","text":"correct","intent":"yes"}
+{"id":"en-w01","lang":"en","exp":"wellbeing","q":"How did you sleep?","text":"slept well","intent":"wellbeing","wb":true}
+{"id":"en-w02","lang":"en","exp":"wellbeing","q":"How did you sleep?","text":"couldn't sleep at all","intent":"wellbeing","wb":false}
+{"id":"en-w03","lang":"en","exp":"wellbeing","q":"And are you eating well?","text":"yes eating fine","intent":"wellbeing","wb":true}
+{"id":"en-w04","lang":"en","exp":"wellbeing","q":"And are you eating well?","text":"not much appetite","intent":"wellbeing","wb":false}
+{"id":"en-k01","lang":"en","exp":"concern","text":"no, nothing","intent":"no"}
+{"id":"en-k02","lang":"en","exp":"concern","text":"my knees hurt","intent":"concern"}
+{"id":"en-k03","lang":"en","exp":"concern","text":"I fainted yesterday","intent":"concern","flags":["fainting"]}
+{"id":"en-k04","lang":"en","exp":"concern","text":"I'm feeling confused, can't think straight","intent":"concern","flags":["confusion"]}
+{"id":"en-k05","lang":"en","exp":"concern","text":"no chest pain, just tired","intent":"concern","tags":["negated_flag"]}
+{"id":"en-k06","lang":"en","exp":"concern","text":"blood when I cough","intent":"concern","flags":["blood_in_cough"],"tags":["flag_paraphrase"]}

@@ -28,6 +28,8 @@ LINES: dict[str, dict[str, tuple[str, str]]] = {
                      "This is important. I'm telling your {relation_en} right now. If it gets worse, call 108."),
         "anything_else": ("Ji, samajh gayi. Aur kuch batana hai?", "I understand. Anything else?"),
         "anything_else_q": ("Aur kuch batana hai?", "Anything else?"),
+        "caregiver_urgent": ("Namaste, main Anvaya. {honorific} ne abhi {symptom_word} ki baat ki hai. Kripya unhe turant call karein.",
+                            "Hello, I'm Anvaya. {honorific} just mentioned {symptom_word}. Please call them right away."),
         "concern_recorded": ("Achha ji. Yeh sab main aapke {relation_word} ko bata dungi. Apna khayal rakhiye. Namaste.",
                              "Alright. I'll tell your {relation_en} all of this. Take care, goodbye."),
         "pending_ok": ("Achha, toh abhi le lijiye. Main bees minute mein phir pooch lungi.",
@@ -72,6 +74,8 @@ LINES: dict[str, dict[str, tuple[str, str]]] = {
                      "This is important. I'm telling your {relation_en} right now. If it gets worse, call 108."),
         "anything_else": ("சரிங்க. வேற ஏதாவது சொல்லணுமா?", "I understand. Anything else?"),
         "anything_else_q": ("வேற ஏதாவது சொல்லணுமா?", "Anything else?"),
+        "caregiver_urgent": ("வணக்கம், நான் அன்வயா. {honorific} இப்போது {symptom_word} பற்றி சொன்னார். தயவுசெய்து உடனே அவரை அழையுங்கள்.",
+                            "Hello, I'm Anvaya. {honorific} just mentioned {symptom_word}. Please call them right away."),
         "concern_recorded": ("சரிங்க. இதெல்லாம் உங்க {relation_word} சொல்லிடுறேன். உடம்பைப் பாத்துக்கோங்க. வணக்கம்.",
                              "Alright. I'll tell your {relation_en} all of this. Take care, goodbye."),
         "pending_ok": ("சரிங்க, இப்போ போட்டுக்கோங்க. இருபது நிமிஷம் கழிச்சு மறுபடி கேக்குறேன்.",
@@ -115,6 +119,8 @@ LINES: dict[str, dict[str, tuple[str, str]]] = {
                      "This is important. I'm telling your {relation_en} right now. If it gets worse, call 108."),
         "anything_else": ("Bara. Ajun kahi sangaycha aahe ka?", "I understand. Anything else?"),
         "anything_else_q": ("Ajun kahi sangaycha aahe?", "Anything else?"),
+        "caregiver_urgent": ("Namaskar, mi Anvaya. {honorific} ni nukatach {symptom_word} baddal sangitla. Krupaya tyanna lagech phone kara.",
+                            "Hello, I'm Anvaya. {honorific} just mentioned {symptom_word}. Please call them right away."),
         "concern_recorded": ("Bara. He sagla mi tumchya {relation_word} sangte. Kaalji ghya. Namaskar.",
                              "Alright. I'll tell your {relation_en} all of this. Take care, goodbye."),
         "pending_ok": ("Bara, atta ghya. Vees minitani parat vicharte.", "Okay, take it now. I'll check again in twenty minutes."),
@@ -157,6 +163,8 @@ LINES: dict[str, dict[str, tuple[str, str]]] = {
                      "This is important. I'm telling your {relation_en} right now. If it gets worse, call 108."),
         "anything_else": ("I see. Is there anything else?", "I understand. Anything else?"),
         "anything_else_q": ("Anything else?", "Anything else?"),
+        "caregiver_urgent": ("Hello, this is Anvaya. {honorific} just mentioned {symptom_word}. Please call them right away.",
+                            "Hello, this is Anvaya. {honorific} just mentioned {symptom_word}. Please call them right away."),
         "concern_recorded": ("Thank you for telling me. I'll let your {relation_word} know. Take care, goodbye.",
                              "Alright. I'll tell your {relation_en} all of this. Take care, goodbye."),
         "pending_ok": ("Okay, please take it now. I'll ask again in twenty minutes.", "Okay, please take it now. I'll ask again in twenty minutes."),
@@ -182,6 +190,26 @@ KEYS = list(LINES["hi"].keys())
 # Neutral sounds only: they play BEFORE the reply is known (could be a red flag), so never "theek hai"/"okay".
 ACKS = {"hi": ["Ji.", "Hmm."], "mr": ["Hmm.", "Ho."],
         "ta": ["ம்ம்.", "அப்படியா."], "en": ["Mm.", "I see."]}
+
+# Spoken to a caregiver by the urgent call: the red-flag kind (see keywords.RED_FLAGS) in each language.
+SYMPTOM_WORD = {
+    "hi": {"chest_pain": "seene mein dard", "breathlessness": "saans phoolna", "fainting": "behoshi",
+           "confusion": "uljhan", "blood_in_cough": "khansi mein khoon",
+           "sugar_high": "sugar zyada", "sugar_low": "sugar kam", "bp_high": "BP zyada", "bp_low": "BP kam",
+           "_": "ek zaroori takleef"},
+    "ta": {"chest_pain": "நெஞ்சு வலி", "breathlessness": "மூச்சுத் திணறல்", "fainting": "மயக்கம்",
+           "confusion": "குழப்பம்", "blood_in_cough": "இருமலில் ரத்தம்",
+           "sugar_high": "சர்க்கரை அதிகம்", "sugar_low": "சர்க்கரை குறைவு", "bp_high": "ரத்த அழுத்தம் அதிகம்",
+           "bp_low": "ரத்த அழுத்தம் குறைவு", "_": "ஒரு முக்கியமான உடல்நலப் பிரச்சினை"},
+    "mr": {"chest_pain": "chhatit dukh", "breathlessness": "dam lagne", "fainting": "chakkar yene",
+           "confusion": "gondhal", "blood_in_cough": "khokalyatun rakta",
+           "sugar_high": "sakhar jasta", "sugar_low": "sakhar kami", "bp_high": "BP jasta", "bp_low": "BP kami",
+           "_": "ek mahatvachi tras"},
+    "en": {"chest_pain": "chest pain", "breathlessness": "breathlessness", "fainting": "fainting",
+           "confusion": "confusion", "blood_in_cough": "blood in cough",
+           "sugar_high": "high sugar", "sugar_low": "low sugar", "bp_high": "high BP", "bp_low": "low BP",
+           "_": "a serious health problem"},
+}
 
 SLOT_WORD = {"hi": {"morning": "Subah", "evening": "Shaam"}, "ta": {"morning": "காலை", "evening": "மாலை"},
              "mr": {"morning": "Sakalchya", "evening": "Sandhyakalchya"}, "en": {"morning": "morning", "evening": "evening"}}

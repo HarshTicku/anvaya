@@ -1,7 +1,6 @@
 """Turns a /turn request into patient text: uploaded audio -> server STT chain; or browser-recognized text."""
 import os
 
-from fastapi import HTTPException
 
 from app.config import settings
 from app.models import Medicine
@@ -16,12 +15,12 @@ def _hints(db, call) -> list[str]:
     return [w for w in dict.fromkeys(words) if w]
 
 
-def resolve_text(db, call, audio, text, stt_provider, event):
+def resolve_text(db, call, wav, text, stt_provider, event):
+    """`wav` is the raw audio bytes (or None when the browser sent recognized text)."""
     if event != "speech":
         return None, None, 1.0
-    if audio is None:
+    if wav is None:
         return text or "", stt_provider or "browser", 1.0
-    wav = audio.file.read()
     try:
         d = os.path.join(settings.audio_dir, str(call.id))
         os.makedirs(d, exist_ok=True)
@@ -36,5 +35,5 @@ def resolve_text(db, call, audio, text, stt_provider, event):
     try:
         txt, provider = speech.stt(wav, lang, _hints(db, call), call.transcript, call.id)
     except ProviderError:
-        raise HTTPException(424, "no_server_stt")
+        raise ProviderError("no_server_stt")
     return txt, provider, 1.0

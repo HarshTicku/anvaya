@@ -8,7 +8,7 @@ from app.db import get_db
 from app.models import Alert, Call, DoseEvent, Medicine, Patient, Symptom
 from app.schemas import MedicineIn, MedicinePatch, PatientPatch
 from app.services import stock
-from app.services import scheduler
+from app.services import scheduler, telephony
 from app.services.today import today_status
 
 router = APIRouter()
@@ -24,7 +24,7 @@ def patient_dict(db: Session, p: Patient) -> dict:
     meds = [m for m in p.medicines if m.active]
     return {
         "id": p.id, "name": p.name, "honorific": p.honorific, "language": p.language, "city": p.city,
-        "age": p.age, "phone": p.phone, "conditions": p.conditions, "notes": p.notes,
+        "age": p.age, "phone": p.phone, "call_channel": p.call_channel, "conditions": p.conditions, "notes": p.notes,
         "next_call": scheduler.next_call(db, p), "call_times": p.call_times, "limits": p.limits,
         "caregivers": [{"id": c.id, "name": c.name, "relation": c.relation, "city": c.city} for c in p.caregivers],
         "medicines": [med_dict(m) for m in meds],
@@ -56,8 +56,23 @@ def read_patient(pid: int, db: Session = Depends(get_db)):
 @router.patch("/patients/{pid}")
 def patch_patient(pid: int, body: PatientPatch, db: Session = Depends(get_db)):
     p = get_patient(db, pid)
-    for k, v in body.model_dump(exclude_none=True).items():
+    fields = body.model_dump(exclude_none=True)
+    channel = fields.get("call_channel", p.call_channel)
+    if channel == "phone" and telephony.e164(fields.get("phone", p.phone)) is None:
+        raise HTTPException(422, "a valid phone number (with country code, e.g. +919876543210) is needed for phone calls")
+    old_times = dict(p.call_times or {})
+    old_channel = p.call_channel
+    for k, v in fields.items():
         setattr(p, k, v)
+    now = clock.now()
+    for slot, hhmm in (fields.get("call_times") or {}).items():
+        if old_times.get(slot) != hhmm and scheduler._slot_time(now.date(), hhmm) > now:
+            scheduler.rearm_slot(db, p, slot)
+    if p.call_channel != old_channel:
+        for c in db.query(Call).filter(Call.patient_id == pid, Call.status.in_(("ringing", "in_progress")),
+                                       Call.twilio_sid.isnot(None)).all():
+            telephony.hangup(c.twilio_sid)
+            c.status, c.outcome, c.ended_at = "completed", "switched_channel", now
     db.commit()
     return patient_dict(db, p)
 

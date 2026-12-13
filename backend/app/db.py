@@ -27,12 +27,31 @@ if settings.database_url.startswith("sqlite"):
     if settings.database_url == "sqlite://":
         _kw["poolclass"] = StaticPool
 engine = create_engine(DATABASE_URL, pool_pre_ping=True, **_kw)
+from app.services import timing as _timing  # noqa: E402
+
+_timing.install_db()
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 
 def init_db() -> None:
     from app import models  # noqa: F401
     Base.metadata.create_all(engine)
+    _add_missing_columns()
+
+
+def _add_missing_columns() -> None:
+    """create_all never alters existing tables: add columns new models gained (live Supabase has the old tables)."""
+    from sqlalchemy import inspect, text
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if not insp.has_table(table.name):
+                continue
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name not in have:
+                    ddl = col.type.compile(dialect=engine.dialect)
+                    conn.execute(text(f'ALTER TABLE {table.name} ADD COLUMN {col.name} {ddl}'))
 
 
 def get_db():

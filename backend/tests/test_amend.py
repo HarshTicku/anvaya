@@ -71,3 +71,18 @@ def test_amend_without_a_previous_turn_is_just_a_turn(client, db):
     k, cid = _start(client, db)
     t = say(client, cid, "haan bolo", amend=True)
     assert "Metformin" in t["line"]
+
+
+def test_amend_removes_a_pill_count_and_its_alert(client, db):
+    from app.models import StockCheck
+    k, cid = _start(client, db)
+    for a in ["haan bolo", "haan le li", "haan le li", "haan le li", "theek", "theek", "das"]:
+        say(client, cid, a)
+    say(client, cid, "haan")                                  # confirms 10 (3 expected): count saved + family alert
+    assert db.query(StockCheck).filter_by(call_id=cid).count() == 1
+    assert db.query(Alert).filter_by(call_id=cid, type="pill_count").count() == 1
+    t = say(client, cid, "nahi", amend=True)                  # full sentence: "no", the count was wrong
+    db.expire_all()
+    assert "Kitni goliyan" in t["line"]                       # asked again, nothing kept from the first half
+    assert db.query(StockCheck).filter_by(call_id=cid).count() == 0
+    assert db.query(Alert).filter_by(call_id=cid, type="pill_count").count() == 0

@@ -34,7 +34,8 @@ def models(monkeypatch):
 def test_first_model_understands_second_not_asked(models):
     models.openai = {"intent": "taken", "status": "taken", "medicine_id": 1, "confidence": 0.95}
     r = nlu.classify("haan subah wali le li thi", CTX)
-    assert r.status == "taken" and models.calls == ["openai"]
+    # the stronger OpenAI model may already be running alongside nano; the next provider is never asked
+    assert r.status == "taken" and "gemini" not in models.calls
 
 
 def test_unsure_model_escalates_to_next(models):
@@ -51,9 +52,37 @@ def test_failing_model_escalates_then_unclear_if_nobody_understands(models):
     assert r.intent == "unclear" and models.calls == ["openai", "openai", "gemini"]
 
 
-def test_no_models_at_all_is_unclear(monkeypatch):
+def test_no_models_at_all_uses_the_offline_classifier(monkeypatch):
+    """No key / no internet: the call must not stall. The brief's rule: on LLM failure, fall back to a fixed script."""
     monkeypatch.setattr(llm, "usable", lambda: [])
-    assert nlu.classify("haan subah wali le li thi", CTX).intent == "unclear"
+    r = nlu.classify("haan subah wali le li thi", CTX)
+    assert r.intent == "taken" and r.status == "taken" and r.source == "offline"
+
+
+def test_every_model_failing_uses_the_offline_classifier(models):
+    models.openai = ProviderError("down")
+    models.gemini_ = ProviderError("overloaded")
+    r = nlu.classify("nahi li, chakkar aata hai", CTX)
+    assert r.status == "missed" and r.reason == "side_effect" and r.source == "offline"
+    assert models.calls == ["openai", "openai", "gemini"]
+
+
+def test_a_model_saying_unclear_is_not_overridden_by_keywords(models):
+    """Only a failure falls back. A model that answered 'unclear' stands: never guess."""
+    models.openai = {"intent": "unclear", "confidence": 0.2}
+    models.gemini_ = {"intent": "unclear", "confidence": 0.2}
+    r = nlu.classify("haan le li", CTX)
+    assert r.intent == "unclear" and r.source is None
+
+
+def test_offline_still_unclear_when_keywords_cannot_tell(monkeypatch):
+    monkeypatch.setattr(llm, "usable", lambda: [])
+    assert nlu.classify("woh to pata nahi kya hua", CTX).intent == "unclear"
+
+
+def test_empty_text_is_unclear_without_calling_anything(monkeypatch):
+    monkeypatch.setattr(llm, "usable", lambda: [])
+    assert nlu.classify("", CTX).intent == "unclear"
 
 
 def test_unknown_medicine_id_dropped(models):
@@ -112,4 +141,32 @@ def test_unsure_nano_escalates_to_stronger_openai_model_before_gemini(monkeypatc
         seen.append("gemini"); return {"intent": "unclear", "confidence": 0.2}
     monkeypatch.setattr(llm, "module", lambda n: type("M", (), {"generate_json": staticmethod(oa if n == "openai" else gm)}))
     r = nlu.classify("woh wali le li thi shayad", CTX)
-    assert r.status == "taken" and seen == [settings.openai_model, settings.openai_escalation_model]
+    # both OpenAI models are asked at once; Gemini is never needed
+    assert r.status == "taken" and sorted(seen) == sorted([settings.openai_model, settings.openai_escalation_model])
+
+
+def test_escalation_model_runs_alongside_nano_so_an_unsure_turn_costs_one_round_trip(monkeypatch):
+    import time as _t
+    from app.config import settings
+    monkeypatch.setattr(llm, "usable", lambda: ["openai"])
+    def oa(prompt, schema, model=None, **k):
+        _t.sleep(0.3)
+        return {"intent": "unclear", "confidence": 0.3} if model is None \
+            else {"intent": "taken", "status": "taken", "medicine_id": 1, "confidence": 0.9}
+    monkeypatch.setattr(llm, "module", lambda n: type("M", (), {"generate_json": staticmethod(oa)}))
+    t0 = _t.monotonic()
+    r = nlu.classify("woh wali le li thi shayad", CTX)
+    assert r.status == "taken" and _t.monotonic() - t0 < 0.5  # ~0.3 s, not 0.6 s
+
+
+def test_confident_nano_does_not_wait_for_the_slower_model(monkeypatch):
+    import time as _t
+    monkeypatch.setattr(llm, "usable", lambda: ["openai"])
+    def oa(prompt, schema, model=None, **k):
+        if model:
+            _t.sleep(1.0)
+        return {"intent": "taken", "status": "taken", "medicine_id": 1, "confidence": 0.9}
+    monkeypatch.setattr(llm, "module", lambda n: type("M", (), {"generate_json": staticmethod(oa)}))
+    t0 = _t.monotonic()
+    assert nlu.classify("haan le li", CTX).status == "taken"
+    assert _t.monotonic() - t0 < 0.5

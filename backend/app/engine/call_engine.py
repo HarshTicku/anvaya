@@ -17,7 +17,7 @@ from app.engine.ack import safe_ack
 from app.engine import keywords as kw
 from app.engine import nlu
 from app.engine import templates as T
-from app.models import Alert, Call, DoseEvent, Medicine, Patient, Symptom
+from app.models import Alert, Call, DoseEvent, Medicine, Patient, StockCheck, Symptom
 from app.schemas import MedInfo, NLUContext, NLUResult, TurnOut
 from app.services import retries, stock
 

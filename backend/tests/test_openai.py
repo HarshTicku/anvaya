@@ -134,3 +134,19 @@ def test_gemini_voice_calls_the_api_directly_with_the_configured_voice(monkeypat
     assert settings.gemini_tts_model in sent["url"]
     speech_config = sent["json"]["generationConfig"]["speechConfig"]
     assert speech_config["voiceConfig"]["prebuiltVoiceConfig"]["voiceName"] == "Aoede"
+
+
+def test_phone_audio_url_follows_the_voice(monkeypatch, tmp_path):
+    """The /tts/ file played on phone calls must not be the recording of a previous voice."""
+    import base64
+    from app.services import notify
+    monkeypatch.setattr(settings, "public_api_url", "https://api.example.test")
+    monkeypatch.setattr(settings, "audio_dir", str(tmp_path))
+    monkeypatch.setattr(speech, "tts", lambda text, lang, fmt="wav":
+                        (base64.b64encode(settings.sarvam_tts_voice.encode()).decode(), "sarvam"))
+    monkeypatch.setattr(settings, "sarvam_tts_voice", "priya")
+    first = notify._tts_url("namaste", "hi")
+    monkeypatch.setattr(settings, "sarvam_tts_voice", "ishita")
+    second = notify._tts_url("namaste", "hi")
+    assert second != first
+    assert (tmp_path / "tts" / second.rsplit("/", 1)[1]).read_bytes() == b"ishita"

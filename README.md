@@ -32,7 +32,7 @@ Reset the demo data: `docker compose down -v && docker compose up --build`.
 
 ## Environment variables
 
-**At least one AI key is required** (`OPENAI_API_KEY` or `GEMINI_API_KEY`): answers are understood only by an LLM.
+**An AI key is strongly recommended** (`OPENAI_API_KEY` or `GEMINI_API_KEY`): answers are understood by an LLM. With no key, no internet, or every model failing, Anvaya falls back to an offline keyword classifier (`app/engine/offline_nlu.py`), so a call never stalls; it understands plain answers (haan / nahi / le li / numbers / common reasons) in all four languages but not free-form ones.
 `SARVAM_API_KEY` is strongly recommended for listening and voice; without it the browser listens and speaks.
 
 | Variable | Used for | Get it |
@@ -42,15 +42,33 @@ Reset the demo data: `docker compose down -v && docker compose up --build`.
 | `GEMINI_MODEL` | override (default `gemini-3.1-flash-lite`; falls back to other Flash models automatically when one is overloaded) | |
 | `GEMINI_TTS_MODEL` | Gemini's voice model (default `gemini-3.1-flash-tts-preview`). Empty = Gemini is skipped for the voice. Voices per service: `SARVAM_TTS_VOICE`, `SARVAM_TTS_VOICE_TA`, `GEMINI_TTS_VOICE`, `OPENAI_TTS_VOICE` | |
 | `OPENAI_API_KEY` | **OpenAI** (optional, alternative to the above): speech-to-text `gpt-4o-transcribe` (given Anvaya's question as context), voice `gpt-4o-mini-tts`, understanding `gpt-5.4-nano` | https://platform.openai.com/api-keys |
-| `STT_PROVIDERS` / `TTS_PROVIDERS` / `LLM_PROVIDERS` | **Provider switch**, tried in order, comma-separated from `sarvam`, `openai`, `gemini`. Defaults (best per task from real Hindi calls): `sarvam,openai,gemini` / `sarvam,gemini,openai` / `openai,gemini`. Sarvam listens first because it returns nothing on silence/noise — OpenAI transcription invents answers ("Haan, le li") from any prompt context, so it is only a fallback. Sarvam has the most natural Indian voices; OpenAI `gpt-5.4-nano` understands answers, asking the next model when unsure. E.g. `STT_PROVIDERS=openai` to use only OpenAI. A provider without its key is skipped. | |
+| `STT_PROVIDERS` / `TTS_PROVIDERS` / `LLM_PROVIDERS` | **Provider switch**, tried in order, comma-separated from `sarvam`, `openai`, `gemini`. Defaults (best per task from real Hindi calls): `sarvam,openai,gemini` / `sarvam,gemini,openai` / `openai,gemini`. Sarvam listens first because it returns nothing on silence/noise — OpenAI transcription invents answers ("Haan, le li") from any prompt context, so it is only a fallback. Sarvam has the most natural Indian voices; OpenAI `gpt-5.4-nano` understands answers, asking the next model when unsure. E.g. `STT_PROVIDERS=openai` to use only OpenAI. A provider without its key is skipped. `LLM_PROVIDERS` also accepts `ollama`, a local model (no internet, no bill). It is not in the default chain because it scored below the offline classifier (see [backend/eval/RESULTS.md](backend/eval/RESULTS.md)). | |
+| `OLLAMA_URL` / `OLLAMA_MODEL` | only with `ollama` in `LLM_PROVIDERS`: default `http://localhost:11434` / `qwen2.5:7b`. In Docker use `http://host.docker.internal:11434` | https://ollama.com |
 
 Check what is active: `curl localhost:8000/health/providers`. The call screen also shows badges ("Listening: Sarvam AI · Voice: Sarvam AI").
 
 **Fallback chain** (the spec's "STT or LLM failure" rule; order set by the provider switch above — defaults shown):
 - Listening: Sarvam `saaras:v3` (romanized Hindi/Marathi, Tamil script) → OpenAI → Gemini audio → browser speech recognition
-- Understanding: LLM chain (OpenAI → Gemini); if one model is unsure the next is asked, else Anvaya re-asks. A fixed emergency check (red-flag phrases, dangerous sugar/BP readings) runs on every answer regardless.
+- Understanding: LLM chain (OpenAI → Gemini); if one model is unsure the next is asked, else Anvaya re-asks. If no model answers at all (no key, network down, all failed), the offline keyword classifier answers instead. A model that answered "unclear" is never overridden. A fixed emergency check (red-flag phrases, dangerous sugar/BP readings) runs on every answer regardless.
 - Voice: Sarvam `bulbul:v3` (cached per line) → Gemini TTS → OpenAI TTS → browser speech synthesis
 - The emergency check (red-flag phrases, dangerous sugar/BP readings) is a fixed rule that runs on every answer, so it never depends on an LLM.
+
+## Real phone calls (Twilio)
+
+Anvaya can ring the patient's real phone and alert the family by WhatsApp and an urgent voice call. Without Twilio settings everything stays browser-only.
+
+1. **Twilio account**: upgrade out of trial (trial accounts can only call verified numbers) and enable **Voice > Geo permissions > India** (and any other country you call).
+2. **API key**: Console > Account > API keys > Create (Standard). Put the `SK...` SID in `TWILIO_API_KEY_SID` and the secret (shown once) in `TWILIO_API_KEY_SECRET`; also set `TWILIO_ACCOUNT_SID` (`AC...`). `TWILIO_AUTH_TOKEN` is optional and only turns on webhook signature checks.
+3. **Number**: buy or reuse a voice-capable number and set it as `TWILIO_FROM_NUMBER` (E.164, `+1...`).
+4. **WhatsApp sandbox**: Console > Messaging > Try it out > WhatsApp. Set `TWILIO_WHATSAPP_FROM=whatsapp:+14155238886` (the sandbox number shown there). Every caregiver phone must first send the sandbox join code (`join <two-words>`) to that number; re-do it if the sandbox session lapses.
+5. **`PUBLIC_API_URL`**: the https address Twilio can reach (webhooks `/twilio/voice`, `/twilio/status` and the `wss` media stream), e.g. `https://anvaya-api.onrender.com`, no trailing slash.
+6. **Demo phones** (optional): `DEMO_PATIENT_PHONE` / `DEMO_CAREGIVER_PHONE` (`+91XXXXXXXXXX`) are applied to Kamla and Rohan at start-up and switch Kamla to "Real phone".
+
+**Local dev**: `cloudflared tunnel --url http://localhost:8000`, then set `PUBLIC_API_URL` to the printed `https://...trycloudflare.com`. For testing with no Twilio at all set `TWILIO_FAKE=1`: calls and messages are logged instead of sent.
+
+The scheduler loop (scheduled calls, retries) holds a long-lived connection, so on Supabase use the direct or **session-mode** Postgres URL, not the transaction pooler on port 6543.
+
+Check readiness: `curl $PUBLIC_API_URL/health/providers` (`telephony`, `whatsapp`, `public_url`, `signature_check` should be true / set). Stage procedure: [docs/finale-runbook.md](docs/finale-runbook.md).
 
 ## How it works
 
@@ -85,13 +103,21 @@ Safety and failure handling built in:
 - **Noise**: browser noise suppression; a noisy room → "Thoda phone ke paas aaiye".
 - **"Baad mein"** → retry in 30 min. **"Abhi leta hoon"** → re-ask in 20 min. **Unanswered** → retry at +15 and +30 min; 3 misses → family alert.
 - Stock is decremented per dose taken; low stock alerts the family days ahead.
+- **Pill-count cross-check** (the self-report risk): when the patient gives a pill count, it is compared with the count
+  expected from the doses they reported as taken. A gap of more than 2 is recorded and the family is told ("either a
+  refill wasn't recorded, or some doses marked 'taken' were skipped"). Anvaya never questions the patient about it.
+- **Patterns to watch** (dashboard and doctor report, last 14 days, plain rules, no LLM): a medicine repeatedly skipped
+  because of a side effect, the same symptom on 3+ days in a week, a pill count that doesn't match, adherence falling
+  week on week, unanswered calls, one time of day missed far more often, and answers Anvaya couldn't understand.
+  Each one states what was observed and when; none is a diagnosis.
 
 ## Demo script (≈3 minutes)
 
 1. Open **Family dashboard** — Kamla Sharma (Hindi, Indore; son Rohan in Pune) and Lakshmi Iyer (Tamil, Madurai). Note the low-stock Amlodipine and last week's side-effect misses.
 2. Click **📞 Ring now** for Kamla, open **Their phone**, press **Accept**.
-3. Speak: "Haan bolo" → "Haan le li" (Metformin) → "Nahi li" (Amlodipine) → "Chakkar aata hai isse" → "Do din se" → "Haan le li" (Thyroxine) → "Theek" → "Theek" → "Das" → "Haan" → "Haan".
-4. Back on the dashboard: today's statuses, the side-effect reason, updated stock forecast.
+3. Speak: "Haan bolo" → "Haan le li" (Metformin) → "Nahi li" (Amlodipine) → "Chakkar aata hai isse" → "Do din se" → "Haan le li" (Thyroxine) → "Theek" → "Theek" → "Chaar" → "Haan" → "Haan".
+   (Amlodipine has 4 tablets left. Say "Das" instead to show the pill-count check: the family gets "10 left, but 4 expected".)
+4. Back on the dashboard: today's statuses, the side-effect reason, updated stock forecast, and **Patterns to watch** ("Amlodipine skipped 4 times because of dizziness").
 5. On Lakshmi's phone press **Call Anvaya** and say (Tamil) "மூச்சு வாங்குது" → URGENT alert appears on the dashboard within 5 s.
 6. Open **Doctor report** → print.
 
@@ -99,9 +125,20 @@ Safety and failure handling built in:
 
 ```bash
 cd backend && uv venv -p 3.12 .venv && uv pip install -p .venv -r requirements.txt
-.venv/bin/pytest -q                                   # ~100 unit tests, <1 s, no API keys or credits used
+.venv/bin/pytest -q                                   # ~230 tests, a few seconds, no API keys or credits used
 .venv/bin/uvicorn app.main:app --reload               # uses SQLite locally unless DATABASE_URL is set
 cd ../frontend && npm install && npm run dev
+```
+
+**Accuracy eval.** 387 written patient answers (Hindi, Hinglish, Tamil, Marathi, English), each with its expected
+reading. A held-out set of 100 is never tuned on. Results and the honest numbers are in
+[backend/eval/RESULTS.md](backend/eval/RESULTS.md).
+
+```bash
+cd backend
+.venv/bin/python -m eval.run_nlu --set heldout --out report.md      # offline keyword classifier, free
+.venv/bin/python -m eval.run_nlu --llm ollama --model qwen2.5:7b    # a local model via Ollama, free
+.venv/bin/python -m eval.run_nlu --llm openai --allow-paid          # spends API credits
 ```
 
 ## Known limitations (prototype)
@@ -110,4 +147,5 @@ cd ../frontend && npm install && npm run dev
 - No login: the dashboard is a single demo family.
 - Turn-based audio (~2–3 s per turn), not streaming.
 - Marathi and English work but are less tested than Hindi and Tamil.
+- Answer understanding is measured on written answers, not on real call audio. Offline (no LLM), the held-out score is 81% correct, 13% re-asked and 6% wrong, with no doses falsely recorded as taken. The cloud models have not been measured on this set yet ([backend/eval/RESULTS.md](backend/eval/RESULTS.md)).
 - Self-reported adherence: mitigated by per-medicine questions and pill-count checks, but should be validated against clinic readings in a pilot.

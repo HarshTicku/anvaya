@@ -1,11 +1,11 @@
-"""Answer understanding / translation: tries settings.llm_providers in order (openai, gemini)."""
+"""Answer understanding / translation: tries settings.llm_providers in order (openai, gemini, ollama)."""
 import logging
 
 from app.config import settings
-from app.providers import ProviderError, gemini, openai_api
+from app.providers import ProviderError, gemini, ollama, openai_api
 
 log = logging.getLogger("anvaya.llm")
-MODULES = {"openai": openai_api, "gemini": gemini}
+MODULES = {"openai": openai_api, "gemini": gemini, "ollama": ollama}
 
 
 def _order() -> list[str]:

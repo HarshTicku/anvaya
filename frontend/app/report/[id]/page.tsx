@@ -1,113 +1,314 @@
 "use client";
+// The doctor's pre-visit report: one A4 page (prints as-is) in the same lime-and-ink look as the dashboard.
+// On screen, "Hear the month" reads the 30-day summary aloud, with the words lighting up as they are spoken.
+import { AnimatePresence, motion } from "framer-motion";
+import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { getReport, LANG_NAME, type Report } from "@/lib/api";
-import { REASON_LABEL } from "@/components/StatusBadge";
+import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/Icon";
+import { REASON_LABEL } from "@/components/StatusBadge";
+import { Logo } from "@/components/Sidebar";
+import PetalVoice from "@/components/voice/PetalVoice";
+import { getReport, getVoiceSummary, LANG_NAME, type Report } from "@/lib/api";
+import { VoiceIO } from "@/lib/audio";
+import { wavMs } from "@/lib/wav";
 
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 const human = (s: string) => s.replace(/_/g, " ");
-const TREND: Record<string, string> = { rising: "↑ rising", falling: "↓ falling", stable: "→ stable" };
-const TREND_CLS: Record<string, string> = { rising: "text-red-700", falling: "text-emerald-700", stable: "text-zinc-500" };
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const TREND: Record<string, { label: string; cls: string }> = {
+  rising: { label: "↑ rising", cls: "bg-red-50 text-red-700" },
+  falling: { label: "↓ easing", cls: "bg-brand-50 text-brand-700" },
+  stable: { label: "→ steady", cls: "bg-zinc-100 text-zinc-600" },
+};
+const tone = (pct: number) => (pct >= 90 ? "text-brand-700" : pct >= 75 ? "text-amber-600" : "text-red-600");
 
-function H2({ children, tone = "default" }: { children: React.ReactNode; tone?: "default" | "red" }) {
+function Title({ icon, children, note }: { icon: string; children: React.ReactNode; note?: React.ReactNode }) {
   return (
-    <h2 className={`border-b pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] ${tone === "red" ? "border-red-200 text-red-700" : "border-zinc-200 text-zinc-500"}`}>
-      {children}
-    </h2>
+    <div className="mb-2.5 flex items-center gap-2">
+      <Image src={`/3d/${icon}.png`} alt="" width={20} height={20} />
+      <h2 className="text-[14px] font-extrabold tracking-tight">{children}</h2>
+      {note && <span className="ml-auto text-[11px] text-zinc-400">{note}</span>}
+    </div>
   );
 }
 
+function Ring({ pct }: { pct: number }) {
+  const r = 26, c = 2 * Math.PI * r;
+  return (
+    <svg viewBox="0 0 64 64" className="h-[64px] w-[64px] -rotate-90" aria-hidden>
+      <circle cx="32" cy="32" r={r} stroke="rgba(31,42,34,0.12)" strokeWidth="7" fill="none" />
+      <motion.circle cx="32" cy="32" r={r} stroke="#1f2a22" strokeWidth="7" fill="none" strokeLinecap="round" strokeDasharray={c}
+        initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - pct / 100) }} transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }} />
+    </svg>
+  );
+}
+
+/** Reads the month aloud. Playback only, so it never asks for the microphone. */
+function useListen(pid: number) {
+  const [lang, setLang] = useState<"en" | "hi">("en");
+  const [state, setState] = useState<"idle" | "loading" | "speaking">("idle");
+  const [text, setText] = useState("");
+  const [spoken, setSpoken] = useState(0);
+  const voice = useRef<VoiceIO | null>(null);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const run = useRef(0);
+
+  const stop = () => {
+    run.current += 1;
+    voice.current?.stopPlayback();
+    if (timer.current) clearInterval(timer.current);
+    setState("idle");
+  };
+  useEffect(() => () => { stop(); voice.current?.close(); voice.current = null; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const play = async (l = lang) => {
+    stop();
+    const my = run.current;
+    setState("loading");
+    try {
+      const out = await getVoiceSummary(pid, "month", l);
+      if (run.current !== my) return;
+      const words = out.reply.split(/\s+/).filter(Boolean).length;
+      const dur = wavMs(out.audio_b64) ?? words * 390;
+      setText(out.reply);
+      setSpoken(0);
+      setState("speaking");
+      const t0 = performance.now();
+      timer.current = setInterval(() => setSpoken(Math.min(words, Math.ceil(((performance.now() - t0) / dur) * words))), 70);
+      await (voice.current ||= new VoiceIO()).play(out.audio_b64, out.reply, l, { bargeIn: false });
+      if (run.current !== my) return;
+      if (timer.current) clearInterval(timer.current);
+      setSpoken(words);
+      setState("idle");
+    } catch {
+      if (run.current === my) setState("idle");
+    }
+  };
+  return { lang, setLang: (l: "en" | "hi") => { setLang(l); if (state !== "idle") play(l); }, state, text, spoken, play, stop };
+}
+
 export default function ReportPage({ params }: { params: { id: string } }) {
+  const pid = Number(params.id);
   const [r, setR] = useState<Report | null>(null);
-  useEffect(() => { getReport(Number(params.id)).then(setR).catch(() => {}); }, [params.id]);
-  if (!r) return <main className="p-10 text-sm text-zinc-500">Loading report…</main>;
-  const totalMissed = Object.values(r.missed_reasons).reduce((a, b) => a + b, 0);
+  const [failed, setFailed] = useState(false);
+  const [today, setToday] = useState("");
+  const listen = useListen(pid);
+  useEffect(() => {
+    getReport(pid).then(setR).catch(() => setFailed(true));
+    setToday(new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }));
+  }, [pid]);
+
+  if (!r) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-[#f6f7f4]">
+        <div className="flex flex-col items-center gap-4 text-[13px] text-zinc-500">
+          {failed ? <>Couldn&apos;t load the report. Is the backend running?</> : <><PetalVoice state="thinking" size={72} />Preparing the report…</>}
+        </div>
+      </main>
+    );
+  }
+
+  const missed = r.adherence.reduce((a, b) => a + b.missed, 0);
+  const reasons = Object.entries(r.missed_reasons).sort((a, b) => b[1] - a[1]);
+  const topReason = reasons[0]?.[0];
+  const maxReason = Math.max(1, ...reasons.map(([, v]) => v));
+  const watch = r.insights.filter((i) => i.level === "watch").length;
+  const words = listen.text.split(/\s+/).filter(Boolean);
 
   return (
-    <div className="min-h-screen bg-zinc-100 py-6 print:bg-white print:py-0">
-      <div className="no-print mx-auto mb-4 flex max-w-[210mm] items-center justify-between px-1">
-        <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-900">
+    <div className="min-h-screen bg-[#f6f7f4] pb-28 pt-5 print:bg-white print:p-0">
+      {/* Toolbar */}
+      <div className="no-print sticky top-3 z-20 mx-auto mb-5 flex max-w-[210mm] items-center gap-2 rounded-full bg-white/80 p-1.5 shadow-soft ring-1 ring-black/5 backdrop-blur">
+        <Link href="/dashboard" className="inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-ink">
           <Icon name="arrow-left" size={15} /> Dashboard
         </Link>
-        <button onClick={() => window.print()} className="btn-primary h-9 px-4">
-          <Icon name="printer" size={15} />Print / Save PDF
+        <div className="ml-auto flex rounded-full bg-zinc-100 p-1 text-[12px] font-bold" role="group" aria-label="Language">
+          {([["en", "EN"], ["hi", "हिंदी"]] as const).map(([l, t]) => (
+            <button key={l} onClick={() => listen.setLang(l)} className={`relative rounded-full px-3 py-1 ${listen.lang === l ? "text-white" : "text-zinc-500 hover:text-ink"}`}>
+              {listen.lang === l && <motion.span layoutId="rep-lang" className="absolute inset-0 rounded-full bg-ink" />}
+              <span className="relative">{t}</span>
+            </button>
+          ))}
+        </div>
+        <button onClick={() => (listen.state === "idle" ? listen.play() : listen.stop())}
+          className="group inline-flex h-10 items-center gap-2 rounded-full bg-ink pl-1.5 pr-4 text-[13px] font-bold text-white shadow-lift transition-transform hover:-translate-y-0.5">
+          <PetalVoice state={listen.state === "speaking" ? "speaking" : listen.state === "loading" ? "thinking" : "idle"} size={32} />
+          {listen.state === "idle" ? "Hear the month" : "Stop"}
+        </button>
+        <button onClick={() => window.print()} className="btn-lime h-10 px-4">
+          <Icon name="printer" size={15} /> Print / PDF
         </button>
       </div>
 
-      <main className="mx-auto max-w-[210mm] rounded-sm border border-zinc-200 bg-white px-10 py-9 text-[12.5px] leading-snug text-zinc-900 shadow-sm print:max-w-none print:rounded-none print:border-0 print:px-0 print:py-0 print:shadow-none">
-        <header className="flex items-end justify-between gap-6 border-b-2 border-zinc-900 pb-3">
-          <div>
-            <div className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-accent">Anvaya · Pre-visit report</div>
-            <h1 className="mt-1 text-[22px] font-semibold tracking-tight">{r.patient.name}, <span className="tabular-nums">{r.patient.age}</span></h1>
-            <div className="mt-0.5 text-zinc-600">{r.patient.conditions.join(" · ")} — {r.patient.city} — speaks {LANG_NAME[r.patient.language]}</div>
-            {r.patient.notes && <div className="mt-1 text-[11.5px] text-zinc-500">Last instructions: {r.patient.notes}</div>}
-          </div>
-          <dl className="grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5 text-right text-[12px]">
-            <dt className="text-zinc-500">Period</dt><dd className="tabular-nums">{fmt(r.period.from)} – {fmt(r.period.to)} (30 days)</dd>
-            <dt className="text-zinc-500">Caregiver</dt><dd>{r.patient.caregivers.join(", ")}</dd>
-            <dt className="text-zinc-500">Calls answered</dt><dd className="tabular-nums">{r.calls.completed}/{r.calls.scheduled}</dd>
-          </dl>
-        </header>
+      <motion.main initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        className="print-exact mx-auto max-w-[210mm] rounded-[30px] bg-white p-8 text-[12.5px] leading-snug text-ink shadow-soft print:max-w-none print:rounded-none print:p-0 print:shadow-none">
 
-        <section className="mt-5">
-          <H2>Medicine adherence</H2>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-[26px] font-semibold leading-none tracking-tight tabular-nums">{r.overall_pct}%</span>
-            <span className="text-zinc-500">overall, from patient self-report</span>
+        {/* Header band */}
+        <header className="relative overflow-hidden rounded-[24px] bg-ink px-7 py-6 text-white">
+          <div aria-hidden className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-brand/30 blur-3xl print:hidden" />
+          <div aria-hidden className="pointer-events-none absolute inset-0 [background-image:radial-gradient(rgba(255,255,255,0.07)_1px,transparent_1px)] [background-size:18px_18px] print:hidden" />
+          <div className="relative flex items-start gap-5">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.18em] text-brand">
+                <span className="grid h-6 w-6 place-items-center rounded-lg bg-brand text-ink"><Logo className="h-3.5 w-3.5" /></span>
+                Anvaya · Pre-visit report
+              </div>
+              <h1 className="mt-3 text-[30px] font-extrabold leading-none tracking-tight">{r.patient.name}<span className="text-white/40">, {r.patient.age}</span></h1>
+              <div className="mt-1.5 text-[12.5px] text-white/60">{r.patient.city} · speaks {LANG_NAME[r.patient.language]} · cared for by {r.patient.caregivers.join(", ")}</div>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {r.patient.conditions.map((c) => <span key={c} className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11.5px] font-semibold">{c}</span>)}
+              </div>
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-2 text-right">
+              <Image src="/3d/old_woman.png" alt="" width={58} height={58} className="drop-shadow-lg" />
+              <div className="text-[11px] text-white/50">Period</div>
+              <div className="-mt-1.5 text-[13px] font-bold tabular-nums">{fmt(r.period.from)} – {fmt(r.period.to)}</div>
+            </div>
           </div>
-          <table className="mt-2 w-full tabular-nums">
-            <thead className="text-left text-[11px] text-zinc-500">
-              <tr className="border-b border-zinc-200">
-                <th className="py-1 font-medium">Medicine</th>
-                <th className="w-14 text-right font-medium">Taken</th><th className="w-14 text-right font-medium">Partial</th>
-                <th className="w-14 text-right font-medium">Missed</th><th className="w-14 text-right font-medium">Unclear</th>
-                <th className="w-52 pl-5 font-medium">Adherence</th>
-              </tr>
-            </thead>
-            <tbody>
-              {r.adherence.map((a) => (
-                <tr key={a.medicine_id} className="border-b border-zinc-100">
-                  <td className="py-1.5"><span className="font-semibold">{a.brand}</span> {a.dose} <span className="text-zinc-500">· {a.purpose}</span></td>
-                  <td className="text-right">{a.taken}</td><td className="text-right">{a.partial}</td>
-                  <td className={`text-right ${a.missed ? "font-medium text-red-700" : ""}`}>{a.missed}</td><td className="text-right">{a.unclear}</td>
-                  <td className="pl-5">
-                    <div className="flex items-center gap-2">
-                      <div className="h-1.5 flex-1 rounded-full bg-zinc-100">
-                        <div className={`h-1.5 rounded-full ${a.pct >= 90 ? "bg-emerald-600" : a.pct >= 75 ? "bg-amber-500" : "bg-red-600"}`} style={{ width: `${a.pct}%` }} />
-                      </div>
-                      <span className="w-9 text-right font-semibold">{a.pct}%</span>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        </header>
+        {r.patient.notes && (
+          <div className="mt-3 flex items-start gap-2.5 rounded-2xl bg-brand-50 px-4 py-2.5 text-[12px] text-brand-700">
+            <Image src="/3d/stethoscope.png" alt="" width={18} height={18} className="mt-px shrink-0" />
+            <span><b className="font-bold">Last instructions:</b> {r.patient.notes}</span>
+          </div>
+        )}
+
+        {/* KPIs */}
+        <section className="mt-4 grid grid-cols-4 gap-2.5 print:break-inside-avoid">
+          <div className="flex items-center gap-2.5 rounded-[20px] bg-brand p-3.5 text-ink">
+            <div className="relative grid place-items-center">
+              <Ring pct={r.overall_pct} />
+              <span className="absolute text-[14px] font-extrabold tabular-nums">{r.overall_pct}%</span>
+            </div>
+            <div className="whitespace-nowrap leading-tight"><div className="text-[12.5px] font-bold">doses taken</div><div className="text-[10.5px] text-ink/60">self-reported</div></div>
+          </div>
+          {[
+            { icon: "telephone_receiver", big: `${r.calls.completed}/${r.calls.scheduled}`, label: "calls answered", cls: "bg-[#f6f7f4]" },
+            { icon: "pill", big: String(missed), label: topReason ? `doses missed · mostly ${REASON_LABEL[topReason] || human(topReason)}` : "doses missed", cls: "bg-[#f6f7f4]" },
+            { icon: "bell", big: String(r.red_flags.length), label: r.red_flags.length === 1 ? "red-flag event" : "red-flag events", cls: r.red_flags.length ? "bg-red-50 text-red-800" : "bg-[#f6f7f4]" },
+          ].map((k) => (
+            <div key={k.label} className={`rounded-[20px] p-3.5 ${k.cls}`}>
+              <div className="flex items-start justify-between">
+                <span className="text-[26px] font-extrabold leading-none tracking-tight tabular-nums">{k.big}</span>
+                <Image src={`/3d/${k.icon}.png`} alt="" width={24} height={24} />
+              </div>
+              <div className="mt-1.5 text-[11.5px] font-medium leading-tight text-zinc-500">{k.label}</div>
+            </div>
+          ))}
         </section>
 
-        <div className="mt-5 grid grid-cols-2 gap-8">
-          <section>
-            <H2>Why doses were missed</H2>
-            {totalMissed === 0 ? <p className="mt-1.5 text-zinc-500">No reasons recorded.</p> : (
-              <ul className="mt-1.5 space-y-0.5">
-                {Object.entries(r.missed_reasons).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
-                  <li key={k} className="flex justify-between"><span className="capitalize">{REASON_LABEL[k] || k}</span><span className="font-semibold tabular-nums">{v}×</span></li>
-                ))}
-              </ul>
-            )}
-            <div className="mt-5"><H2>Well-being</H2></div>
-            <p className="mt-1.5">Poor sleep on <b className="tabular-nums">{r.wellbeing.sleep_bad_days}</b> day(s); low appetite on <b className="tabular-nums">{r.wellbeing.appetite_bad_days}</b> day(s).</p>
+        {/* Adherence */}
+        <section className="mt-6 print:break-inside-avoid">
+          <Title icon="pill" note={<span className="flex items-center gap-3">
+            {[["bg-brand-500", "taken"], ["bg-amber-400", "partial"], ["bg-red-500", "missed"], ["bg-zinc-300", "unclear"]].map(([c, t]) => (
+              <span key={t} className="flex items-center gap-1"><span className={`h-2 w-2 rounded-full ${c}`} />{t}</span>
+            ))}
+          </span>}>Medicine adherence</Title>
+          <div className="space-y-2">
+            {r.adherence.map((a, i) => {
+              const total = Math.max(1, a.taken + a.partial + a.missed + a.unclear);
+              return (
+                <div key={a.medicine_id} className="grid grid-cols-[250px_minmax(0,1fr)_52px] items-center gap-4 rounded-2xl px-3 py-2 ring-1 ring-zinc-100">
+                  <div className="min-w-0">
+                    <div className="truncate text-[13px] font-bold">{a.brand} <span className="font-semibold text-zinc-400">{a.dose}</span></div>
+                    <div className="truncate text-[11px] text-zinc-500">for {a.purpose} · {a.taken} taken · {a.partial} partial · <span className={a.missed ? "font-semibold text-red-600" : ""}>{a.missed} missed</span>{a.unclear ? ` · ${a.unclear} unclear` : ""}</div>
+                  </div>
+                  <div className="flex h-3 overflow-hidden rounded-full bg-zinc-100">
+                    {[[a.taken, "bg-brand-500"], [a.partial, "bg-amber-400"], [a.missed, "bg-red-500"], [a.unclear, "bg-zinc-300"]].map(([n, c], j) => (
+                      <motion.div key={j} className={`h-full ${c}`} initial={{ width: 0 }} animate={{ width: `${((n as number) / total) * 100}%` }}
+                        transition={{ duration: 0.9, delay: 0.2 + i * 0.1, ease: [0.22, 1, 0.36, 1] }} />
+                    ))}
+                  </div>
+                  <div className={`text-right text-[16px] font-extrabold tabular-nums ${tone(a.pct)}`}>{a.pct}%</div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Patterns */}
+        {r.insights.length > 0 && (
+          <section className="mt-6 print:break-inside-avoid">
+            <Title icon="brain" note={watch ? `${watch} to review · last 14 days` : "last 14 days"}>Patterns for review</Title>
+            <div className="grid grid-cols-2 gap-2">
+              {r.insights.map((i) => (
+                <div key={`${i.kind}-${i.medicine_id ?? ""}-${i.title}`}
+                  className={`rounded-2xl p-3 ${i.level === "watch" ? "bg-amber-50/70 ring-1 ring-amber-100" : "bg-[#f6f7f4]"}`}>
+                  <div className="flex items-start gap-2">
+                    <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${i.level === "watch" ? "bg-amber-500" : "bg-zinc-300"}`} />
+                    <div>
+                      <div className="text-[12.5px] font-bold leading-snug">{i.title}</div>
+                      <div className="mt-0.5 text-[11.5px] leading-snug text-zinc-500">{i.detail}</div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </section>
+        )}
+
+        <div className="mt-6 grid grid-cols-2 gap-6 print:break-inside-avoid">
           <section>
-            <H2>Symptom trends</H2>
-            {r.symptoms.length === 0 ? <p className="mt-1.5 text-zinc-500">None reported.</p> : (
-              <table className="mt-1 w-full tabular-nums">
+            <Title icon="spiral_calendar">Why doses were missed</Title>
+            {reasons.length === 0 ? <p className="text-zinc-500">No reasons recorded.</p> : (
+              <div className="space-y-1.5">
+                {reasons.map(([k, v], i) => (
+                  <div key={k} className="grid grid-cols-[92px_minmax(0,1fr)_28px] items-center gap-2.5">
+                    <span className="text-zinc-600">{cap(REASON_LABEL[k] || human(k))}</span>
+                    <div className="h-2.5 rounded-full bg-zinc-100">
+                      <motion.div className={`h-full rounded-full ${i === 0 ? "bg-ink" : "bg-zinc-400"}`} initial={{ width: 0 }} animate={{ width: `${(v / maxReason) * 100}%` }}
+                        transition={{ duration: 0.8, delay: 0.3 + i * 0.08 }} />
+                    </div>
+                    <span className="text-right font-bold tabular-nums">{v}×</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="mt-5"><Title icon="green_heart">Well-being</Title></div>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { icon: "sleeping_face", n: r.wellbeing.sleep_bad_days, t: "poor sleep" },
+                { icon: "green_salad", n: r.wellbeing.appetite_bad_days, t: "low appetite" },
+              ].map((w) => (
+                <div key={w.t} className="flex items-center gap-2.5 rounded-2xl bg-[#f6f7f4] p-2.5">
+                  <Image src={`/3d/${w.icon}.png`} alt="" width={26} height={26} />
+                  <div className="leading-tight"><b className="text-[15px] font-extrabold tabular-nums">{w.n}</b> <span className="text-zinc-500">day{w.n === 1 ? "" : "s"}</span><div className="text-[11px] text-zinc-500">{w.t}</div></div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section>
+            <Title icon="anatomical_heart">Symptom trends</Title>
+            {r.symptoms.length === 0 ? <p className="text-zinc-500">None reported.</p> : (
+              <div className="space-y-1.5">
+                {r.symptoms.map((s) => (
+                  <div key={s.name} className="flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 ring-1 ring-zinc-100">
+                    <span className="font-bold">{cap(human(s.name))}</span>
+                    <span className="font-extrabold tabular-nums">{s.count}×</span>
+                    <span className="text-[11px] text-zinc-400 tabular-nums">{fmt(s.first)}–{fmt(s.last)}</span>
+                    <span className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold ${TREND[s.trend]?.cls || "bg-zinc-100 text-zinc-600"}`}>{TREND[s.trend]?.label || s.trend}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="mt-5"><Title icon="pill" note="gap > 2 highlighted">Pill counts vs reported doses</Title></div>
+            {r.pill_counts.length === 0 ? <p className="text-zinc-500">No counts taken in this period.</p> : (
+              <table className="w-full tabular-nums">
+                <thead className="text-left text-[10.5px] font-bold uppercase tracking-wider text-zinc-400">
+                  <tr><th className="pb-1">Date</th><th className="pb-1">Medicine</th><th className="pb-1 text-right">Expected</th><th className="pb-1 text-right">Counted</th></tr>
+                </thead>
                 <tbody>
-                  {r.symptoms.map((s) => (
-                    <tr key={s.name} className="border-b border-zinc-100 last:border-0">
-                      <td className="py-1 capitalize">{human(s.name)}</td><td className="text-right font-semibold">{s.count}×</td>
-                      <td className="pl-3 text-zinc-500">{fmt(s.first)}–{fmt(s.last)}</td>
-                      <td className={`text-right ${TREND_CLS[s.trend] || ""}`}>{TREND[s.trend]}</td>
+                  {r.pill_counts.map((c, i) => (
+                    <tr key={i} className="border-t border-zinc-100">
+                      <td className="py-1">{fmt(c.date)}</td><td className="font-semibold">{c.brand}</td>
+                      <td className="text-right">{c.expected}</td>
+                      <td className="text-right">
+                        <span className={c.mismatch ? "rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-800" : ""}>{c.reported}</span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -116,40 +317,72 @@ export default function ReportPage({ params }: { params: { id: string } }) {
           </section>
         </div>
 
-        <section className="mt-5">
-          <H2 tone="red">Red-flag events</H2>
-          {r.red_flags.length === 0 ? <p className="mt-1.5 text-zinc-500">None in this period.</p> : (
-            <ul className="mt-1.5 space-y-1">
+        {/* Red flags */}
+        <section className="mt-6 print:break-inside-avoid">
+          <Title icon="bell">Red-flag events</Title>
+          {r.red_flags.length === 0 ? (
+            <div className="flex items-center gap-2.5 rounded-2xl bg-brand-50 px-4 py-2.5 text-brand-700">
+              <Image src="/3d/shield.png" alt="" width={20} height={20} />None in this period.
+            </div>
+          ) : (
+            <div className="space-y-1.5">
               {r.red_flags.map((f, i) => (
-                <li key={i} className="flex gap-3 border-l-2 border-red-500 pl-2.5">
-                  <span className="w-12 shrink-0 font-semibold tabular-nums">{fmt(f.date)}</span>
-                  <span>
+                <div key={i} className="flex items-start gap-3 rounded-2xl bg-red-50 px-4 py-2.5 ring-1 ring-red-100">
+                  <span className="shrink-0 rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">{fmt(f.date)}</span>
+                  <span className="text-red-900">
                     {f.message}
-                    {f.acknowledged_minutes !== null && <span className="text-zinc-500"> Caregiver acknowledged in <span className="tabular-nums">{f.acknowledged_minutes}</span> min.</span>}
+                    {f.acknowledged_minutes !== null && <span className="text-red-700/70"> Family acknowledged in <b className="tabular-nums">{f.acknowledged_minutes}</b> min.</span>}
                   </span>
-                </li>
+                </div>
               ))}
-            </ul>
+            </div>
           )}
         </section>
 
-        <section className="mt-5">
-          <H2>In the patient&apos;s words</H2>
-          <ul className="mt-2 space-y-2">
-            {r.concerns.map((c, i) => (
-              <li key={i} className="border-l-2 border-zinc-300 pl-3">
-                <div className="italic text-zinc-800">&ldquo;{c.quote_en || c.quote}&rdquo;</div>
-                <div className="mt-0.5 text-[11px] text-zinc-500">{c.quote_en ? <>Original: {c.quote} · </> : <>(translation unavailable) · </>}<span className="tabular-nums">{fmt(c.date)}</span></div>
-              </li>
-            ))}
-          </ul>
-        </section>
+        {/* Quotes */}
+        {r.concerns.length > 0 && (
+          <section className="mt-6 print:break-inside-avoid">
+            <Title icon="speaking_head">In the patient&apos;s words</Title>
+            <div className="grid grid-cols-2 gap-2.5">
+              {r.concerns.map((c, i) => (
+                <figure key={i} className="relative rounded-[20px] rounded-tl-md bg-[#f6f7f4] px-4 pb-3 pt-4">
+                  <span aria-hidden className="absolute -top-1 left-3 font-serif text-[40px] leading-none text-brand-500">&ldquo;</span>
+                  <blockquote className="text-[13px] font-semibold leading-snug">{c.quote_en || c.quote}</blockquote>
+                  <figcaption className="mt-1.5 text-[11px] text-zinc-500">
+                    {c.quote_en && c.quote && c.quote !== c.quote_en ? <>Said: <i>{c.quote}</i> · </> : !c.quote_en ? <>(translation unavailable) · </> : null}
+                    <span className="tabular-nums">{fmt(c.date)}</span>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          </section>
+        )}
 
-        <footer className="mt-6 border-t border-zinc-200 pt-2 text-[10.5px] leading-relaxed text-zinc-500">
-          Self-reported by the patient during short daily voice calls with Anvaya. Not a diagnosis. Anvaya never changes doses;
-          please confirm adherence against pill counts and clinic readings.
+        <footer className="mt-7 flex items-start gap-3 border-t border-zinc-100 pt-3 text-[10.5px] leading-relaxed text-zinc-500">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand text-white"><Logo className="h-4 w-4" /></span>
+          <p>
+            Self-reported by the patient during short daily voice calls with Anvaya{today && <>, prepared {today}</>}. Not a diagnosis.
+            Anvaya never changes doses. Pill counts are cross-checked against reported doses; please also confirm against clinic readings.
+          </p>
         </footer>
-      </main>
+      </motion.main>
+
+      {/* Live caption while the month is read aloud */}
+      <AnimatePresence>
+        {listen.state !== "idle" && (
+          <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} transition={{ type: "spring", stiffness: 260, damping: 26 }}
+            className="no-print fixed inset-x-0 bottom-5 z-30 mx-auto flex w-[min(760px,calc(100%-24px))] items-center gap-4 rounded-[26px] bg-ink px-4 py-3.5 text-white shadow-2xl ring-1 ring-white/10">
+            <PetalVoice state={listen.state === "speaking" ? "speaking" : "thinking"} size={56} />
+            <p className="min-w-0 flex-1 text-[14px] font-semibold leading-snug">
+              {listen.state === "loading" ? <span className="text-white/50">Getting the month ready…</span>
+                : words.map((w, i) => <span key={i} className={`transition-colors duration-200 ${i < listen.spoken ? "text-white" : "text-white/30"}`}>{w} </span>)}
+            </p>
+            <button onClick={listen.stop} aria-label="Stop" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 transition hover:bg-white/20">
+              <Icon name="x" size={16} />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

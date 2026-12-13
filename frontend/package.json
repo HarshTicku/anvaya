@@ -12,9 +12,13 @@
   },
   "dependencies": {
     "@ricky0123/vad-web": "0.0.30",
+    "@xyflow/react": "^13.1.0",
+    "framer-motion": "^15.0.2",
     "next": "14.2.15",
     "react": "^18",
-    "react-dom": "^18"
+    "react-body-highlighter": "^2.0.5",
+    "react-dom": "^18",
+    "recharts": "^2.15.4"
   },
   "devDependencies": {
     "@types/node": "^20",
