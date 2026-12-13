@@ -252,3 +252,59 @@ def test_bridge_runs_a_whole_call_to_a_red_flag(db, kamla, monkeypatch):
     assert page.audio == 3
     call = db.get(Call, lc.call_id)
     assert call.outcome == "red_flag" and call.status == "completed"
+
+
+# ---------------------------------------------------------------- she called Anvaya: the call still covers her doses
+def called(kamla, slot="morning"):
+    return LiveCall.begin(patient_id=kamla.id, direction="inbound", slot=slot)
+
+
+def test_the_real_test_call_now_moves_into_her_doses(db, kamla):
+    """Pet dard -> "dawa kha li aaj ki" used to get "I'm here for health and medicines" and a loop of "aur kuch?"."""
+    lc, first, _ = called(kamla)
+    assert "kya baat hai" in first.line
+    a = lc.submit(said("Pet dard ho raha hai.", "concern", symptoms=["stomach_pain"]))
+    assert "Aur kuch" in a.line
+    b = lc.submit(said("Dawa kha li aaj ki.", "taken", status="taken", extra_topic="medicine", confidence=0.85))
+    assert "Ek-ek karke dawai" in b.line and "Metformin" in b.line
+
+
+def test_medicine_talk_marked_off_topic_still_starts_the_check_in(db, kamla):
+    lc, _, _ = called(kamla)
+    sp = lc.submit(said("dawai ki baat hai", "off_topic", extra_topic="medicine"))
+    assert "sehat aur dawai ki baat ke liye" not in sp.line and "Metformin" in sp.line
+
+
+def test_nothing_more_to_say_covers_todays_doses_before_goodbye(db, kamla):
+    lc, _, _ = called(kamla)
+    lc.submit(said("ghutne mein dard hai", "concern", symptoms=["knee_pain"]))
+    sp = lc.submit(said("nahi, bas itna hi", "no"))
+    assert sp.line.startswith("Achha ji. Jaane se pehle") and "Metformin" in sp.line
+    ids = {m.brand: m.id for m in db.query(Medicine).filter_by(patient_id=kamla.id)}
+    lc.submit(said("haan le li", "taken", status="taken", medicine_id=ids["Metformin"]))
+    lc.submit(said("haan le li", "taken", status="taken", medicine_id=ids["Amlodipine"]))
+    count = lc.submit(said("haan le li", "taken", status="taken", medicine_id=ids["Thyroxine"]))
+    assert "Kitni goliyan bachi" in count.line   # Amlodipine is running low
+    assert "sahi hai na" in lc.submit(said("das", "number", value=10)).line
+    last = lc.submit(said("haan", "yes"))
+    assert last.ended and "bata dungi" in last.line   # she raised a concern: the family will hear it
+    assert today(db, db.get(Medicine, ids["Thyroxine"])).status == "taken"
+
+
+def test_doses_already_answered_today_are_not_asked_again(db, kamla):
+    lc, _, _ = called(kamla)
+    for m in db.query(Medicine).filter_by(patient_id=kamla.id):
+        if "morning" in (m.times or []):
+            db.add(DoseEvent(patient_id=kamla.id, medicine_id=m.id, date=clock.now().date(), slot="morning", status="taken"))
+    db.commit()
+    lc.submit(said("ghutne mein dard hai", "concern"))
+    sp = lc.submit(said("nahi", "no"))
+    assert sp.ended and "bata dungi" in sp.line
+
+
+def test_prompt_knows_the_apps_purpose_and_her_day(db, kamla):
+    _, _, info = called(kamla)
+    p = info["system_instruction"]
+    assert "WHAT ANVAYA IS FOR" in p and "SHE called Anvaya" in p
+    assert "Today so far" in p and "Metformin (morning)" in p
+    assert "seene mein jalan" in p

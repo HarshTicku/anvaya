@@ -54,6 +54,24 @@ class Spoken:
     wait: bool = False                # she asked for a minute: wait longer before "Hello?"
 
 
+def today_snapshot(db, p: Patient, meds: list) -> str:
+    """Her day so far, so Gemini understands "wahi chakkar" or "dawa le li" in context. Facts only."""
+    from datetime import timedelta
+    from app.models import Symptom
+    from app.services import stock, today
+    doses = today.today_status(db, p.id)
+    lines = [f"    - {d['brand']} ({d['slot']}): {'not answered yet' if d['status'] == 'pending' else d['status']}"
+             + (f", reason {d['reason']}" if d.get("reason") else "") for d in doses]
+    low = [f"{m.brand} (~{int(stock.days_left(m))} days left)" for m in meds if stock.days_left(m) < stock.LOW_DAYS]
+    since = clock.now() - timedelta(days=7)
+    recent = (db.query(Symptom).filter(Symptom.patient_id == p.id, Symptom.created_at >= since)
+              .order_by(Symptom.created_at.desc()).limit(6).all())
+    syms = [f"{s.name.replace('_', ' ')}" + (f' ("{s.quote}")' if s.quote else "") for s in recent]
+    return ("  Today so far (" + clock.now().strftime("%A %d %b, %H:%M") + "):\n" + ("\n".join(lines) or "    - no doses due today")
+            + ("\n  Running low: " + ", ".join(low) if low else "")
+            + ("\n  Said in the last 7 days: " + "; ".join(dict.fromkeys(syms)) if syms else "") + "\n")
+
+
 def to_result(args: dict) -> NLUResult:
     """Tool arguments -> NLUResult. Anything malformed is "unclear" (never a guess)."""
     fields = set(NLUResult.model_fields)
@@ -118,7 +136,9 @@ class LiveCall:
             cg = p.caregivers[0] if p.caregivers else None
             meds = sorted([m for m in p.medicines if m.active], key=lambda m: m.id)
             prompt = live_prompt.system_instruction(p, meds, p.honorific,
-                                                    f"{cg.name} ({cg.relation})" if cg else "their family")
+                                                    f"{cg.name} ({cg.relation})" if cg else "their family",
+                                                    today=today_snapshot(db, p, meds), direction=call.direction,
+                                                    slot=call.slot)
             lc._step = (call.state or {}).get("cur")
             info = {"call_id": call.id, "language": p.language, "patient": p.name, "system_instruction": prompt}
             return lc, first, info
