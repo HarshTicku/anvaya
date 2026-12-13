@@ -121,7 +121,7 @@ vocab:
     blood_in_cough: [blood in cough, coughing blood, cough blood, blood in my cough, coughing up blood]
   red_flag_pairs:
     chest_pain:
-      body: [chest]
+      body: [chest, heart]
       symptom: [pain, hurt, tight, heavy, pressure]
     breathlessness:
       body: [breath]

@@ -136,7 +136,7 @@ def deliver(db, alert: Alert) -> None:
             try:
                 e.update(status="sent", sid=telephony.send_whatsapp(to, _body(alert, patient.name)))
             except Exception as ex:  # noqa: BLE001
-                log.warning("whatsapp to %s failed: %s", to, ex)
+                log.warning("whatsapp to %s failed: %s", cg.name, ex)  # name, not number, in logs
                 e.update(status="failed", error=str(ex)[:200])
             log_entries.append(e)
         if call_ok and (cg.alert_prefs or {}).get("priority", True):
@@ -145,7 +145,7 @@ def deliver(db, alert: Alert) -> None:
                 twiml = twiml or urgent_twiml(patient, alert)
                 e.update(status="sent", sid=telephony.play_call(to, twiml))
             except Exception as ex:  # noqa: BLE001
-                log.warning("urgent call to %s failed: %s", to, ex)
+                log.warning("urgent call to %s failed: %s", cg.name, ex)
                 e.update(status="failed", error=str(ex)[:200])
             log_entries.append(e)
     if log_entries:
@@ -186,6 +186,20 @@ def alert_created(alert_id: int, bind) -> None:
             _worker = threading.Thread(target=_loop, daemon=True, name="anvaya-notify")
             _worker.start()
     _q.put((alert_id, bind))
+
+
+def requeue_undelivered(bind) -> int:
+    """After a restart: queue recent alerts the in-memory worker never delivered (it died with the process)."""
+    if not (settings.twilio_ready() or settings.whatsapp_ready()):
+        return 0
+    with Session(bind=bind) as db:
+        ids = [a for (a,) in db.query(Alert.id).filter(Alert.notified_at.is_(None),
+                                                         Alert.created_at >= clock.now() - MAX_AGE)]
+    for alert_id in ids:
+        alert_created(alert_id, bind)
+    if ids:
+        log.info("re-queued %d undelivered alert(s) after start-up", len(ids))
+    return len(ids)
 
 
 def _after_flush(session, _ctx) -> None:

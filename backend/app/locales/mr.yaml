@@ -117,7 +117,8 @@ vocab:
     knee_pain: [gudghe]
     poor_sleep: [jhop nahi]
   red_flags:
-    breathlessness: [dham lag, dham lagt]
+    breathlessness: [dham lag, dham lagt, shwas gheta yet nahi, shvas gheta yet nahi, श्वास घेता येत नाही,
+      shwas ghyayla tras, श्वास घ्यायला त्रास]
     chest_pain: [chhatit dukh, छातीत दुख]
     fainting: [bhovli, bhovla, भोवळ]
     confusion: [bhram]

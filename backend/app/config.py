@@ -51,6 +51,11 @@ class Settings(BaseSettings):
     twilio_from_number: str | None = None       # E.164, e.g. +1415...
     twilio_whatsapp_from: str | None = None     # sandbox, e.g. whatsapp:+14155238886
     twilio_fake: bool = False                   # TWILIO_FAKE=1: log calls/messages instead of sending (tests, E2E)
+    twilio_http_timeout_s: float = 10.0         # REST calls to Twilio; the SDK default is no timeout at all
+    # Only these country codes are ever dialled or messaged (stops toll fraud through the open demo API).
+    # Comma-separated E.164 prefixes; empty = any number.
+    allowed_dial_prefixes: str = "+91"
+    daily_dial_cap: int = 12                    # dialled phone calls per patient per day (rehearsals count too)
     public_api_url: str | None = None           # https base Twilio can reach (webhooks + wss stream)
     phone_barge_in: bool = True
     demo_patient_phone: str | None = None       # real numbers come from env, never from git
