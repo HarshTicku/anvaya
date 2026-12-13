@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import Icon from "@/components/Icon";
 import { Logo } from "@/components/Sidebar";
 import AskShowcase from "@/components/home/AskShowcase";
+import { ASK_ANVAYA } from "@/lib/features";
 import PhoneCall from "@/components/home/PhoneCall";
 import { Emoji, Marquee, Reveal, RotatingWord, SpotCard, Ticker } from "@/components/home/fx";
 import { getPatients, type Language, type Patient } from "@/lib/api";
@@ -310,7 +311,7 @@ export default function Home() {
       </section>
 
       {/* ───────────── For the family: just ask ───────────── */}
-      <Reveal><AskShowcase /></Reveal>
+      {ASK_ANVAYA && <Reveal><AskShowcase /></Reveal>}
 
       {/* ───────────── Try it ───────────── */}
       <Reveal>

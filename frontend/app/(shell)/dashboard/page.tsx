@@ -11,6 +11,7 @@ import StockCard from "@/components/dash/StockCard";
 import TodayMeds from "@/components/dash/TodayMeds";
 import { RotatingWord, Waveform } from "@/components/home/fx";
 import PetalVoice from "@/components/voice/PetalVoice";
+import { ASK_ANVAYA } from "@/lib/features";
 import { fadeUp, PatientSwitcher, Waiting } from "@/components/shell/Shared";
 import { ring, type Patient } from "@/lib/api";
 import { langName, useLanguages } from "@/lib/languages";
@@ -79,14 +80,14 @@ export default function Dashboard() {
           <div>
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0 truncate text-[16px] font-bold">{p.name}</div>
-              <button onClick={() => ask({ period: "today" })} title="Hear a spoken summary of today"
+              {ASK_ANVAYA && <button onClick={() => ask({ period: "today" })} title="Hear a spoken summary of today"
                 className="group flex shrink-0 items-center gap-2 rounded-full bg-ink py-1 pl-1 pr-3 text-[12px] font-bold text-white shadow-lift transition-transform hover:-translate-y-0.5">
                 <span className="grid h-7 w-7 place-items-center rounded-full bg-brand text-ink transition-transform group-hover:scale-110">
                   <svg viewBox="0 0 24 24" width={12} height={12} fill="currentColor" aria-hidden><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg>
                 </span>
                 Hear today
                 <Waveform active bars={5} className="!h-3.5 w-5 gap-[2px] [&>span]:!w-[2px]" />
-              </button>
+              </button>}
             </div>
             <div className="mt-0.5 text-[12.5px] text-zinc-500">
               <span className="tabular-nums">{p.age}</span> yrs · {p.city} · speaks {langName(languages, p.language)}
@@ -115,7 +116,7 @@ export default function Dashboard() {
             {offline && (
               <span className="chip bg-red-50 text-red-600"><span className="h-1.5 w-1.5 rounded-full bg-red-500" />Offline</span>
             )}
-            <button onClick={() => ask()} title="Ask Anvaya by voice (⌘K)"
+            {ASK_ANVAYA && <button onClick={() => ask()} title="Ask Anvaya by voice (⌘K)"
               className="group relative hidden h-11 items-center gap-2.5 overflow-hidden rounded-full bg-ink pl-1.5 pr-2 text-left text-white shadow-lift transition-transform hover:-translate-y-0.5 sm:flex">
               <span aria-hidden className="pointer-events-none absolute inset-0 -translate-x-full animate-shine bg-gradient-to-r from-transparent via-white/10 to-transparent" />
               <PetalVoice state="idle" size={34} />
@@ -129,7 +130,7 @@ export default function Dashboard() {
                 </span>
               </span>
               <kbd className="ml-1 rounded-md bg-white/10 px-1.5 py-0.5 font-sans text-[10.5px] font-semibold text-white/70">⌘K</kbd>
-            </button>
+            </button>}
             <div className="flex items-center gap-2.5 rounded-full bg-white py-1 pl-1 pr-4 shadow-soft">
               <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-100"><Image src="/3d/man.png" alt="" width={26} height={26} /></span>
               <div className="leading-tight">

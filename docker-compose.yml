@@ -34,6 +34,7 @@ services:
       context: ./frontend
       args:
         NEXT_PUBLIC_API_URL: http://localhost:${API_PORT:-8000}
+        NEXT_PUBLIC_ASK_ANVAYA: ${NEXT_PUBLIC_ASK_ANVAYA:-1}
     depends_on:
       - api
     ports:

@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { useApp } from "@/lib/store";
 import PetalVoice from "@/components/voice/PetalVoice";
+import { ASK_ANVAYA } from "@/lib/features";
 import ThemeToggle from "@/components/ThemeToggle";
 
 type Item = { href: string; label: string; icon: JSX.Element; badge?: "alerts" };
@@ -85,6 +86,7 @@ function Count({ n, red, ring }: { n: number; red: boolean; ring: string }) {
 
 function AskButton({ compact = false }: { compact?: boolean }) {
   const { ask } = useApp();
+  if (!ASK_ANVAYA) return null;
   return (
     <button onClick={() => ask()} title="Ask Anvaya (⌘K)" aria-label="Ask Anvaya"
       className="group flex shrink-0 flex-col items-center gap-1">
