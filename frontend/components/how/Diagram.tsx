@@ -32,7 +32,7 @@ const STEPS: Record<string, Step & { x: number; y: number }> = {
   nlu: { x: C[1], y: R(3), title: "Understanding", sub: "Answer → strict JSON", icon: "brain", tech: "OpenAI → Gemini → offline keywords",
     file: "engine/nlu.py", detail: "Reads one answer into {intent, status, reason, symptoms, value, confidence}. Unsure (< 0.6) means ask again, then “unclear” — never a guess." },
   engine: { x: C[1], y: R(4), title: "Call engine", sub: "Picks every question", icon: "pill", tech: "Deterministic script (state machine)", dark: true,
-    file: "engine/call_engine.py", detail: "The heart of Anvaya: greeting → each medicine → why missed → since when → sleep → appetite → pill count. Every line is pre-written, so Anvaya can never diagnose or change a dose." },
+    file: "engine/call_engine.py", detail: "The heart of Anvaya: greeting → each medicine → why missed (one follow-up) → since when → sleep and appetite (mornings). Every line is pre-written, so Anvaya can never diagnose or change a dose." },
   tts: { x: C[2], y: R(2), title: "Anvaya's voice", sub: "Warm Indian voices", icon: "speaking_head", tech: "Sarvam bulbul · cached per line",
     file: "providers/speech.py", detail: "Speaks the engine's next line in the patient's language. Common lines are made in advance, so there's no wait." },
   ask: { x: C[2], y: R(5), title: "Ask Anvaya", sub: "The family asks by voice", icon: "ear", tech: "Same voices · rules or AI → checked changes",
@@ -82,7 +82,7 @@ const PATH_TEXT: Record<string, string> = {
   engine: "Amlodipine → missed. Next question: “Kab se?”",
   db: "Dose, reason and her words are saved.",
   notify: "Rohan gets a WhatsApp: Amlodipine missed — dizziness.",
-  tts: "Anvaya asks, in Hindi: “Achha, chakkar aata hai. Kab se?”",
+  tts: "Anvaya asks, in Hindi: “Kab se?”",
 };
 
 function StepCard({ data: s }: NodeProps<StepNode>) {

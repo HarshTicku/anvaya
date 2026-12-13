@@ -24,13 +24,16 @@ def lines_for(p: Patient) -> list[str]:
         if m.active:
             out.append(T.line(lang, "ask_dose", brand=m.brand, look=m.look(lang), **common)[0])
             out.append(T.line(lang, "ask_dose_simple", brand=m.brand, look=m.look(lang), look_en=m.look_en, **common)[0])
-            out.append(T.line(lang, "ask_stock", brand=m.brand, look=m.look(lang), look_en=m.look_en, **common)[0])
-    for key in ("ask_reason", "ask_since", "ask_sleep", "ask_appetite", "wellbeing_followup", "red_flag",
-                "anything_else", "anything_else_q", "extra_noted", "health_only", "concern_recorded", "bye_later", "bye_silence", "ran_out_ok"):
+            out.append(T.line(lang, "ask_reason_again", brand=m.brand, look=m.look(lang), look_en=m.look_en, **common)[0])
+            out.append(T.line(lang, "ask_reason_same", brand=m.brand, look=m.look(lang), look_en=m.look_en, **common)[0])
+    for key in ("ask_reason", "ask_reason_vague", "refused_ok", "ask_since", "ask_sleep", "ask_appetite", "wellbeing_followup", "red_flag",
+                "anything_else", "extra_noted", "health_only", "concern_recorded", "bye_later", "bye_silence", "ran_out_ok"):
         out.append(T.line(lang, key, **common)[0])
     for slot in ("morning", "evening"):
         words, _ = T.close_time_words(lang, slot, (p.call_times or {}).get(slot, "08:00"))
         out.append(T.line(lang, "close_next", next_time=words, **common)[0])
+    for word in T.SYMPTOM_WORD.get(lang, T.SYMPTOM_WORD["en"]).values():
+        out.append(T.line(lang, "confirm_flag", symptom_word=word[:1].upper() + word[1:])[0])
     return out
 
 

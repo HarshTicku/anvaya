@@ -10,6 +10,7 @@ from functools import lru_cache
 
 def norm(text: str) -> str:
     t = (text or "").lower()
+    t = t.replace("ँ", "ं").replace("़", "")  # chandrabindu -> anusvara, drop nukta: साँस = सांस
     t = re.sub(r"['’`]", "", t)  # "can't" -> "cant", so it matches the vocabulary (which goes through norm too)
     t = re.sub(r"[^\w\s஀-௿ऀ-ॿ/]", " ", t)
     return re.sub(r"\s+", " ", t).strip()
@@ -56,36 +57,39 @@ def clauses(text: str) -> list[str]:
 RED_FLAGS = {
     "chest_pain": ["seene mein dard", "seene me dard", "sine mein dard", "seena dard", "chhati mein dard", "chhati me dard",
                    "chhaati mein dard", "chest pain", "chest me dard", "chest mein dard", "chhatit dukh", "நெஞ்சு வலி",
-                   "நெஞ்சுவலி", "nenju vali", "nenju vazhi", "dil mein dard"],
+                   "நெஞ்சுவலி", "nenju vali", "nenju vazhi", "dil mein dard",
+                   "सीने में दर्द", "सीना दर्द", "छाती में दर्द", "दिल में दर्द", "चेस्ट पेन", "चेस्ट में दर्द", "छातीत दुख"],
     "breathlessness": ["saans phool", "sans phool", "saans nahi aa", "saans nahin aa", "sans nahi aa", "saans nahi le",
                        "saans lene", "saans ki takleef", "saans fool", "saas phool", "breathless", "cant breathe",
                        "cannot breathe", "not able to breathe", "unable to breathe", "short of breath", "shortness of breath", "dham lag", "dham lagt",
                        "மூச்சு வாங்கு", "மூச்சு விட", "மூச்சு திணற", "மூச்சுத்திணறல்", "moochu vaang", "moochu vang",
-                       "moochu thinar", "moochu muttu"],
+                       "moochu thinar", "moochu muttu",
+                       "सांस फूल", "सांस नहीं आ", "सांस नहीं ले", "सांस लेने", "सांस की तकलीफ", "दम लग"],
     "fainting": ["behosh", "chakkar aake gir", "chakkar khake gir", "chakkar aa ke gir", "gir padi", "gir pada", "faint",
                  "passed out", "pass out", "blacked out", "black out", "bhovli", "bhovla", "aankhon ke aage andhera",
-                 "aankhon ke saamne andhera", "aankho ke aage andhera", "மயக்க", "மயங்கி", "mayakkam", "mayangi"],
+                 "aankhon ke saamne andhera", "aankho ke aage andhera",
+                 "बेहोश", "चक्कर आके गिर", "चक्कर खाके गिर", "चक्कर आ के गिर", "गिर पड़ी", "गिर पड़ा", "भोवळ", "மயக்க", "மயங்கி", "mayakkam", "mayangi"],
     "confusion": ["kuch samajh nahi aa raha", "samajh nahi aa raha", "kuch yaad nahi aa raha", "bhram", "confus",
-                  "dimag kaam nahi", "dimaag kaam nahi", "cant think", "cannot think", "குழப்பம்", "kuzhappam"],
+                  "dimag kaam nahi", "dimaag kaam nahi", "समझ नहीं आ रहा", "कुछ याद नहीं आ रहा", "दिमाग काम नहीं", "cant think", "cannot think", "குழப்பம்", "kuzhappam"],
     "blood_in_cough": ["khansi mein khoon", "khansi me khoon", "khoon aaya", "khoon aa raha", "khoon nikla", "khoon nikal",
                        "khoon ki ulti", "blood in cough", "coughing blood", "cough blood", "blood in my cough",
-                       "coughing up blood", "இருமலில் ரத்தம்", "ரத்தம் வருது", "ரத்தம் வந்தது", "raththam varudhu"],
+                       "coughing up blood", "खांसी में खून", "खून आया", "खून आ रहा", "खून निकल", "खून की उल्टी", "இருமலில் ரத்தம்", "ரத்தம் வருது", "ரத்தம் வந்தது", "raththam varudhu"],
 }
 # (body words, symptom words): both within PAIR_WINDOW words of each other in one clause
 RED_FLAG_PAIRS = {
     "chest_pain": (["seena", "seene", "sine", "seeney", "chhati", "chhaati", "chati", "chaati", "chhatit", "chest",
-                    "nenju", "நெஞ்சு"],
+                    "nenju", "நெஞ்சு", "सीने", "सीना", "छाती", "चेस्ट"],
                    ["dard", "dukh", "pain", "hurt", "vali", "vazhi", "வலி", "bhaari", "bhari", "jakad", "dabav",
-                    "dabaav", "tight", "heavy", "pressure", "squeez"]),
-    "breathlessness": (["saans", "sans", "saas", "swas", "shwas", "shvas", "dham", "breath", "moochu", "மூச்சு"],
+                    "dabaav", "tight", "heavy", "pressure", "squeez", "दर्द", "दुख", "पेन", "भारी", "जकड", "दबाव"]),
+    "breathlessness": (["saans", "sans", "saas", "swas", "shwas", "shvas", "dham", "breath", "moochu", "மூச்சு", "सांस", "दम"],
                        ["phool", "phul", "fool", "takleef", "dikkat", "tras", "problem", "difficult", "short", "hard",
-                        "trouble", "pareshan", "kashta", "முட்டு", "திணற", "வாங்கு"]),
-    "blood_in_cough": (["khoon", "khun", "blood", "ratham", "raththam", "ரத்தம்"],
-                       ["khansi", "khaansi", "cough", "thook", "balgam", "khokl", "irum", "இரும"]),
+                        "trouble", "pareshan", "kashta", "முட்டு", "திணற", "வாங்கு", "फूल", "तकलीफ", "दिक्कत", "परेशान"]),
+    "blood_in_cough": (["khoon", "khun", "blood", "ratham", "raththam", "ரத்தம்", "खून"],
+                       ["khansi", "khaansi", "cough", "thook", "balgam", "khokl", "irum", "இரும", "खांसी", "थूक", "बलगम", "खोकल"]),
 }
 PAIR_WINDOW = 4
 # "blood pressure", "blood test", "khoon ki jaanch": not blood in a cough
-BODY_NOT_BEFORE = ("pressure", "test", "sugar", "report", "check", "jaanch", "jach")
+BODY_NOT_BEFORE = ("pressure", "test", "sugar", "report", "check", "jaanch", "jach", "प्रेशर", "टेस्ट", "शुगर", "रिपोर्ट", "जांच")
 
 
 def _not_body(toks: list[str], end: int) -> bool:
@@ -99,12 +103,19 @@ def _not_body(toks: list[str], end: int) -> bool:
 # A plain "not" right after the symptom, ending the clause: "seene mein dard nahi hai", "நெஞ்சு வலி இல்லை",
 # "saans ki takleef nahi". Not "dard nahi ruk raha" (won't stop) or "saans aa nahi rahi" (isn't coming), and not
 # "seene mein dard hai isliye goli nahi", where the "nahi" is about the tablet: those stay red flags.
-NEG_TAIL = re.compile(r"^(?:(?:koi|bilkul|ab|abhi|to|toh|bhi|zara|kuch) )*(?:nahi|nahin|nai|nhi|illa|illai|இல்லை|இல்ல)"
-                      r"(?: (?:hai|he|hain|ho|hota|hoti|hua|hui|tha|thi|aahe|ahe|bilkul|ho raha|ho rahi|raha|rahi|rahe))*$")
-NEG_BEFORE = {"no", "without"}
-NEG_BEFORE_PHRASES = ("dont have", "do not have", "didnt have", "not having", "never had")
+_NEG_FILL = (r"koi|bilkul|ab|abhi|to|toh|bhi|zara|kuch|mein|me|कोई|बिलकुल|बिल्कुल|अब|अभी|तो|भी|जरा|कुछ|में|"
+             r"எதுவும்|ஒன்றும்|ஒண்ணும்")
+_NEG_WORD = r"nahi|nahin|nai|nhi|illa|illai|இல்லை|இல்ல|नहीं|नही|नाही"
+_NEG_AFTER = (r"hai|he|hain|ho|hota|hoti|hua|hui|tha|thi|aahe|ahe|bilkul|ho raha|ho rahi|raha|rahi|rahe|aaya|aayi|aaye|"
+              r"है|हैं|हूं|हो|होता|होती|हुआ|हुई|था|थी|बिलकुल|बिल्कुल|रहा|रही|आया|आई|आहे")
+NEG_TAIL = re.compile(rf"^(?:(?:{_NEG_FILL}) )*(?:{_NEG_WORD})(?: (?:{_NEG_AFTER}))*$"
+                      r"|^(?:is |was )?not (?:there|present)(?: at all| anymore)?$")
+NEG_BEFORE = {"no", "without", "never"}
+NEG_BEFORE_PHRASES = ("dont have", "do not have", "didnt have", "not having", "never had", "did not", "didnt",
+                      "not feeling")
 # "Aapki baat samajh nahi aa rahi" means "I can't hear/understand you", not confusion
-CONFUSION_NOT = ["aapki baat", "aap kya", "phir se", "dobara", "awaaz", "aawaz", "sunai", "repeat", "kya bola"]
+CONFUSION_NOT = ["aapki baat", "aap kya", "phir se", "dobara", "awaaz", "aawaz", "sunai", "repeat", "kya bola",
+                 "आपकी बात", "फिर से", "दोबारा", "आवाज", "सुनाई", "क्या बोला"]
 
 
 def _stem_spans(toks: list[str], phrase: str) -> list[tuple[int, int]]:
@@ -120,7 +131,12 @@ def _negated(toks: list[str], start: int, end: int) -> bool:
         return True
     if any(t in NEG_BEFORE for t in toks[max(0, start - 2):start]):
         return True
-    return " ".join(toks[max(0, start - 3):start]).endswith(NEG_BEFORE_PHRASES)
+    if start and toks[start - 1] in ("or", "nor") and NEG_BEFORE & set(toks[:start]):
+        return True  # "no chest pain or breathlessness"
+    if start and toks[start - 1] in ("na", "ना") and toks.count(toks[start - 1]) > 1:
+        return True  # "na seene mein dard hai na saans phool rahi"
+    before = [t for t in toks[max(0, start - 4):start] if t not in ("a", "any", "the")]
+    return " ".join(before).endswith(NEG_BEFORE_PHRASES)
 
 
 def _flag_spans(toks: list[str], flag: str) -> tuple[list, list]:
@@ -145,8 +161,8 @@ def _flag_in_clause(toks: list[str], flag: str) -> bool:
     return len(neg) < len(spans)
 
 
-SUGAR_WORDS = ["sugar", "shugar", "glucose", "sakhar", "சுகர்", "சர்க்கரை"]
-BP_WORDS = ["bp", "b p", "blood pressure", "pressure", "பிபி", "பிரஷர்"]
+SUGAR_WORDS = ["sugar", "shugar", "glucose", "sakhar", "சுகர்", "சர்க்கரை", "शुगर", "सुगर", "ग्लूकोज", "साखर"]
+BP_WORDS = ["bp", "b p", "blood pressure", "pressure", "பிபி", "பிரஷர்", "बीपी", "बी पी", "प्रेशर", "ब्लड प्रेशर"]
 SLOT_WORDS = {"morning": ["subah", "subha", "savere", "sakal", "morning", "காலை", "kaalai"],
               "evening": ["shaam", "sham", "raat", "sandhya", "evening", "night", "மாலை", "இரவு", "raathri"]}
 
@@ -183,7 +199,11 @@ NUM_WORDS.update({
     "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60,
     "seventy": 70, "eighty": 80, "ninety": 90,
 })
-HUNDRED = {"sau", "so", "hundred", "nooru", "நூறு", "shambhar", "shembhar"}
+NUM_WORDS.update({  # Devanagari, enough for a sugar or BP reading ("तीन सौ", "एक सौ अस्सी")
+    "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "छह": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10, "बीस": 20,
+    "तीस": 30, "चालीस": 40, "पचास": 50, "साठ": 60, "सत्तर": 70, "अस्सी": 80, "नब्बे": 90,
+})
+HUNDRED = {"सौ", "sau", "so", "hundred", "nooru", "நூறு", "shambhar", "shembhar"}
 THOUSAND = {"hazaar", "hazar", "thousand", "aayiram", "ஆயிரம்", "hajar"}
 EN_SKIP = {"do", "so", "na", "don"}
 CONNECTORS = {"and", "aur", "ani", "aani", "um"}
@@ -251,21 +271,18 @@ def parse_number(text: str, lang: str, pick: str = "last") -> float | None:
     return groups[0] if pick == "first" else groups[-1]
 
 
-def number_words(n: int, lang: str) -> str:
-    n = int(n)
-    if lang != "hi" or n <= 0 or n >= 1000:
-        return str(n)
-    parts = []
-    if n >= 100:
-        parts += [HI_1_99[n // 100 - 1], "sau"]
-        n %= 100
-    if n:
-        parts.append(HI_1_99[n - 1])
-    s = " ".join(parts)
-    return s[:1].upper() + s[1:]
-
-
 # --------------------------------------------------------------------------- detectors
+
+# Answers to "is it happening now?" that contain a "no" word but do not mean no.
+UNSURE_OR_ONGOING = ["pata nahi", "pata nahin", "maloom nahi", "samajh nahi", "nahi ruk", "nahi ja", "kam nahi", "gaya nahi",
+                     "abhi bhi", "thoda", "shayad", "dont know", "not sure", "maybe", "still", "a little",
+                     "पता नहीं", "मालूम नहीं", "समझ नहीं", "नहीं रुक", "नहीं जा", "अभी भी", "थोड़ा", "शायद",
+                     "தெரியல", "தெரியவில்லை", "கொஞ்சம்", "mahit nahi", "thoda thoda"]
+
+
+def unsure_or_ongoing(text: str) -> bool:
+    return _has(norm(text), UNSURE_OR_ONGOING)
+
 
 def negated_red_flags(text: str) -> set[str]:
     """Red flags the patient named only to deny them ("seene mein dard nahi hai")."""

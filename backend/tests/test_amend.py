@@ -1,6 +1,7 @@
 """Patient paused mid-sentence, Anvaya started processing, then they kept talking: the phone resends the whole
 sentence with amend=true and the server undoes the first half's effects before handling the full sentence."""
 from app import clock
+from tests.conftest import evenings_only
 from app.models import Alert, Call, DoseEvent, Medicine, Patient, Symptom
 from app.seed import seed
 
@@ -56,6 +57,7 @@ def test_amend_restores_stock_and_removes_records_of_the_first_half(client, db):
 
 def test_amend_reopens_a_call_the_first_half_ended(client, db):
     k, cid = _start(client, db, slot="evening")
+    evenings_only(db, k)
     for a in ["haan bolo", "haan le li", "theek"]:
         say(client, cid, a)
     end = say(client, cid, "theek")                       # last answer -> goodbye, call completed
@@ -69,18 +71,3 @@ def test_amend_without_a_previous_turn_is_just_a_turn(client, db):
     k, cid = _start(client, db)
     t = say(client, cid, "haan bolo", amend=True)
     assert "Metformin" in t["line"]
-
-
-def test_amend_removes_a_pill_count_and_its_alert(client, db):
-    from app.models import StockCheck
-    k, cid = _start(client, db)
-    for a in ["haan bolo", "haan le li", "haan le li", "haan le li", "theek", "theek", "das"]:
-        say(client, cid, a)
-    say(client, cid, "haan")                                  # confirms 10 (3 expected): count saved + family alert
-    assert db.query(StockCheck).filter_by(call_id=cid).count() == 1
-    assert db.query(Alert).filter_by(call_id=cid, type="pill_count").count() == 1
-    t = say(client, cid, "nahi", amend=True)                  # full sentence: "no", the count was wrong
-    db.expire_all()
-    assert "Kitni goliyan" in t["line"]                       # asked again, nothing kept from the first half
-    assert db.query(StockCheck).filter_by(call_id=cid).count() == 0
-    assert db.query(Alert).filter_by(call_id=cid, type="pill_count").count() == 0

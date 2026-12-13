@@ -12,7 +12,7 @@ from app.schemas import MedInfo, NLUContext, NLUResult
 
 from app.engine.keywords import (  # noqa: F401  (re-exported for tests)
     EN_SKIP, HUNDRED, NUM_WORDS, RED_FLAGS, THOUSAND, _find, _has, clauses, detect_red_flags, detect_slot, norm,
-    number_words, parse_number, reading_out_of_limits,
+    parse_number, reading_out_of_limits,
 )
 
 # Self-correction markers: what comes after the last one is what the patient means.
@@ -212,7 +212,7 @@ def classify_keywords(text: str, ctx: NLUContext) -> NLUResult:
             return NLUResult(intent="concern", confidence=0.9, **base)
         return NLUResult(intent="unclear", status="unclear", confidence=0.3, **base)
 
-    if ctx.expect in ("yes_no", "confirm"):
+    if ctx.expect in ("yes_no", "confirm", "same_reason", "emergency"):
         yn = yes_no(text, soft=True)
         if ctx.expect == "confirm" and value is not None and yn in (None, "no"):
             return NLUResult(intent="number", value=value, confidence=0.85, **base)  # "nahi, baarah"

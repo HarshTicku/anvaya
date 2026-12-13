@@ -15,6 +15,7 @@ for _k in ("TWILIO_ACCOUNT_SID", "TWILIO_API_KEY_SID", "TWILIO_API_KEY_SECRET", 
 os.environ["TWILIO_FAKE"] = "0"
 os.environ["PHONE_BARGE_IN"] = "true"
 os.environ["TURN_LOG"] = "0"
+os.environ["WELLBEING_EVERY_CALL"] = "false"
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -55,3 +56,10 @@ def client(db):
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
+
+
+def evenings_only(db, patient):
+    """A patient with no morning call, so sleep and appetite are asked in the evening."""
+    for m in patient.medicines:
+        m.times = [t for t in (m.times or []) if t != "morning"]
+    db.commit()

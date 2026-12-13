@@ -1,7 +1,7 @@
 export const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export type Turn = {
-  call_id: number; line: string; line_en: string; step: string; listen: boolean; ended: boolean;
+  call_id: number; line: string; line_en: string; step: string; listen: boolean; ended: boolean; pause_ms?: number;
   language: string; audio_b64: string | null; tts_provider: string | null;
   patient_text: string | null; stt_provider: string | null; outcome: string | null;
 };
@@ -58,6 +58,8 @@ export const getIncoming = (patientId: number) => j<{ id: number; slot: string; 
 export const acceptCall = (id: number) => post<{ call_id: number; turn: Turn }>(`/calls/${id}/accept`);
 export const declineCall = (id: number) => post(`/calls/${id}/decline`);
 export const endCall = (id: number) => post(`/calls/${id}/end`);
+// Sent as the page is being left: keepalive lets the request finish after the tab is gone.
+export const abandonCall = (id: number) => fetch(`${API}/calls/${id}/end`, { method: "POST", keepalive: true }).catch(() => {});
 export const ring = (patientId: number) => post(`/patients/${patientId}/ring`);
 export const retryNow = (callId: number) => post(`/calls/${callId}/retry-now`);
 export const getAlerts = () => j<Alert[]>("/alerts");

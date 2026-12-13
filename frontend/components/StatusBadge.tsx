@@ -24,4 +24,5 @@ export default function StatusBadge({ status }: { status: string }) {
 
 export const REASON_LABEL: Record<string, string> = {
   forgot: "forgot", side_effect: "side effect", ran_out: "ran out", felt_fine: "felt fine", other: "other reason",
+  refused: "does not want to take it", not_given: "reason not given",
 };

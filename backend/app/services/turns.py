@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app import clock
 from app.config import settings
-from app.engine.call_engine import CallEngine
+from app.engine.call_engine import PAUSE_MS, CallEngine
 from app.models import Call, Patient
 from app.providers import speech
 from app.schemas import TurnOut
@@ -82,7 +82,8 @@ def _run_turn(db, call, wav, text, stt_provider, event, speech_score, amend, tts
         # STT heard no words (cough, fan, door): don't answer, don't log — just keep listening.
         # (If the VAD was sure it was speech, fall through so Anvaya re-asks instead.)
         p = db.get(Patient, call.patient_id)
-        return TurnOut(call_id=call.id, line="", line_en="", step=((call.state or {}).get("cur") or {}).get("step", ""),
+        step = ((call.state or {}).get("cur") or {}).get("step", "")
+        return TurnOut(call_id=call.id, line="", line_en="", step=step, pause_ms=PAUSE_MS.get(step, 1500),
                        listen=True, ended=False, language=p.language, stt_provider=provider)
     t1 = time.perf_counter()
     journal = undo.TurnJournal(db, call)

@@ -195,6 +195,9 @@ class PhoneSession:
         self.listener.set_preparing(False)
         if not turn.line:
             return
+        self.set_pause(turn)
+        if turn.ended:
+            self.listener.barge_in = False  # the goodbye is never cut off by a cough, the TV or "achha ji"
         name = await self.speak(turn.audio_b64)
         if turn.ended:
             self.ended = True
@@ -206,6 +209,11 @@ class PhoneSession:
             if self.call_sid:
                 await asyncio.to_thread(telephony.hangup, self.call_sid)
             await self.close()
+
+    def set_pause(self, turn) -> None:
+        """How much quiet ends the answer to this question. LISTEN_END_MS shifts all of them when tuning."""
+        tuning = settings.listen_end_ms - type(settings).model_fields["listen_end_ms"].default
+        self.listener.end_ms = turn.pause_ms + tuning
 
     def start_turn(self, **kw) -> None:
         if kw.get("event") in ("silence", "noisy"):
@@ -235,6 +243,7 @@ class PhoneSession:
             await self.close()
             return
         self.lang = turn.language
+        self.set_pause(turn)
         await self.speak(turn.audio_b64)
 
     async def on_media(self, msg: dict) -> None:

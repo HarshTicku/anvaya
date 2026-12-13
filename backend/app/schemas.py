@@ -7,8 +7,8 @@ from pydantic import BaseModel, Field, field_validator
 Intent = Literal["yes", "no", "later", "taken", "not_taken", "partial", "pending", "reason", "wellbeing",
                  "number", "correction", "concern", "off_topic", "dont_know", "unclear"]
 Status = Literal["taken", "missed", "partial", "pending", "unclear"]
-Reason = Literal["forgot", "side_effect", "ran_out", "felt_fine", "other"]
-Expect = Literal["yes_no", "dose", "reason", "since", "wellbeing", "number", "confirm", "concern"]
+Reason = Literal["forgot", "side_effect", "ran_out", "felt_fine", "other", "refused", "vague"]
+Expect = Literal["yes_no", "dose", "reason", "since", "wellbeing", "number", "confirm", "concern", "same_reason", "emergency"]
 
 
 class NLUCore(BaseModel):
@@ -24,14 +24,11 @@ class NLUCore(BaseModel):
     evidence: str | None = None  # patient's exact words for an emergency symptom (verified against the sentence)
     extra: str | None = None    # English note of anything said beyond answering the question
     extra_topic: Literal["symptom", "pain", "medicine", "sleep", "food", "mood", "health_other", "not_health"] | None = None
-    ack: str | None = None      # one short sentence reflecting what they said (free-text steps only)
-    ack_en: str | None = None
 
 
 class NLUResult(NLUCore):
     """NLUCore + English fields. During a call these stay empty; translate_later fills quotes afterwards."""
     translation_en: str | None = None
-    ack_en: str | None = None
     source: str | None = None  # "offline" when the keyword classifier answered because no LLM could
 
 
@@ -108,6 +105,7 @@ class TurnOut(BaseModel):
     listen: bool
     ended: bool
     language: str = "hi"
+    pause_ms: int = 1500  # quiet that ends the patient's answer to this question
     audio_b64: str | None = None
     tts_provider: str | None = None
     patient_text: str | None = None

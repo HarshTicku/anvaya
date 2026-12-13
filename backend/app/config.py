@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     ollama_model: str = "qwen2.5:7b"
     ollama_timeout_s: float = 8.0
     openai_stt_timeout: float = 6.0  # slower than this -> fall back to Sarvam instead of making the patient wait
+    wellbeing_every_call: bool = False  # demo switch: ask sleep and appetite on evening calls too
     audio_dir: str = "./data/audio"
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     cors_origin_regex: str = r"http://(localhost|127\.0\.0\.1)(:\d+)?|https://[a-z0-9-]+\.vercel\.app"

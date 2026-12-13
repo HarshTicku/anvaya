@@ -66,6 +66,7 @@ def ring(pid: int, slot: str | None = None, db: Session = Depends(get_db)):
     p = db.get(Patient, pid)
     if not p:
         raise HTTPException(404, "patient not found")
+    scheduler.end_abandoned_browser_calls(db, p)  # a closed tab must not block this ring
     if scheduler.has_live_call(db, p):  # a call is already on: never dial a second one
         live = (db.query(Call).filter(Call.patient_id == pid, Call.status.in_(("in_progress", "ringing")),
                                       (Call.status == "in_progress") | Call.twilio_sid.isnot(None))

@@ -1,0 +1,40 @@
+"""The fixed emergency word list: what the patient denies must not end the call, what they report must be caught,
+in Roman letters, Devanagari (what the listener often writes) and Tamil."""
+import pytest
+
+from app.engine import keywords as kw
+
+DENIED = [
+    "No, I don't have any chest pain", "I don't have a chest pain", "chest pain is not there", "I did not faint",
+    "I never fainted", "I am not feeling breathless", "no chest pain or breathlessness",
+    "na seene mein dard hai na saans phool rahi", "nahi nahi, dard ghutne mein hai seene mein nahi",
+    "நெஞ்சு வலி எதுவும் இல்லை", "நெஞ்சு வலி ஒன்றும் இல்லை",
+    "सीने में दर्द नहीं है", "सीने में कोई दर्द नहीं", "मुझे सांस की कोई तकलीफ नहीं है", "चेस्ट पेन नहीं है",
+    "बेहोश नहीं हुई", "खांसी में खून नहीं आया", "छातीत दुखत नाही",
+]
+
+REPORTED = [
+    ("सीने में दर्द हो रहा है", "chest_pain"), ("छाती में बहुत दर्द है", "chest_pain"), ("चेस्ट पेन हो रहा है", "chest_pain"),
+    ("सीने में दर्द नहीं रुक रहा", "chest_pain"), ("seene mein dard hai na", "chest_pain"),
+    ("I don't know why but I have chest pain", "chest_pain"), ("छातीत दुखतंय", "chest_pain"),
+    ("सांस नहीं आ रही", "breathlessness"), ("साँस फूल रही है", "breathlessness"),
+    ("I am not able to breathe", "breathlessness"), ("चक्कर आके गिर गई थी", "fainting"), ("मैं बेहोश हो गई", "fainting"),
+    ("खांसी में खून आया", "blood_in_cough"),
+]
+
+
+@pytest.mark.parametrize("said", DENIED)
+def test_a_denied_emergency_is_not_an_emergency(said):
+    assert kw.detect_red_flags(said) == []
+
+
+@pytest.mark.parametrize("said, flag", REPORTED)
+def test_a_reported_emergency_is_caught(said, flag):
+    assert flag in kw.detect_red_flags(said)
+
+
+@pytest.mark.parametrize("said, flag", [("मेरी शुगर 300 आई है", "sugar_high"), ("शुगर 60 है", "sugar_low"),
+                                        ("मेरी शुगर तीन सौ आई है", "sugar_high"), ("बीपी 190 आया है", "bp_high"),
+                                        ("बी पी 80 है", "bp_low"), ("शुगर 120 है", None), ("बीपी की दो गोली ली", None)])
+def test_spoken_readings_in_devanagari(said, flag):
+    assert kw.reading_out_of_limits(said, None, {}) == flag

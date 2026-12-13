@@ -244,3 +244,47 @@ def test_start_with_a_foreign_call_sid_is_refused_and_call_unchanged(client, env
     c = row(env)
     assert (c.status, c.channel, c.twilio_sid) == ("ringing", c.channel, "CA_OTHER")
     assert c.channel != "phone" and c.started_at is None
+
+
+def test_phone_waits_as_long_as_the_question_asks(client, env, monkeypatch):
+    """A yes/no question ends the patient's turn after 1 s of quiet, an open one only after longer."""
+    started = []
+
+    def greeting(db, call, tts_format="wav"):
+        t = turn("Namaste")
+        t.pause_ms = 1000
+        return t
+    monkeypatch.setattr(turns, "start_call_turn", greeting)
+
+    def run(db, call, tts_format="wav", **kw):
+        started.append(kw)
+        return turn("Dawa li?")
+    monkeypatch.setattr(turns, "run_turn", run)
+    with client.websocket_connect("/twilio/stream") as ws:
+        ws.send_text(start_msg(env.call_id))
+        read_until_mark(ws, "line-1")
+        ws.send_text(json.dumps({"event": "mark", "mark": {"name": "line-1"}}))
+        _burst(ws, loud_frames=50, quiet_frames=60)     # 1.2 s of quiet: enough for yes/no, not the 1.5 s default
+        read_until_mark(ws, "line-2")
+        assert len(started) == 1
+        ws.send_text(json.dumps({"event": "stop"}))
+
+
+def test_noise_during_the_goodbye_does_not_cut_it_off(client, env, monkeypatch):
+    monkeypatch.setattr(turns, "run_turn", lambda db, call, **kw: turn("Namaste", ended=True))
+    with client.websocket_connect("/twilio/stream") as ws:
+        ws.send_text(start_msg(env.call_id))
+        read_until_mark(ws, "line-1")
+        ws.send_text(json.dumps({"event": "mark", "mark": {"name": "line-1"}}))
+        _burst(ws)
+        read_until_mark(ws, "line-2")
+        _burst(ws, loud_frames=60, quiet_frames=0)   # loud over the goodbye: a cough, TV, "achha ji"
+        ws.send_text(json.dumps({"event": "mark", "mark": {"name": "line-2"}}))
+        after = []
+        try:
+            while True:
+                after.append(json.loads(ws.receive_text())["event"])
+        except Exception:  # noqa: BLE001 - the server closes the socket once it has hung up
+            pass
+    assert "clear" not in after                      # "clear" makes Twilio drop the rest of the goodbye
+    assert env.hung == [CALL_SID]

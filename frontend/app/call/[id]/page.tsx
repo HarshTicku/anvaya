@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  acceptCall, declineCall, endCall, getAcks, getIncoming, getPatient, getProviders, LANG_NAME, sendTurn, startCall,
+  abandonCall, acceptCall, declineCall, endCall, getAcks, getIncoming, getPatient, getProviders, LANG_NAME, sendTurn, startCall,
   type Ack, type Patient, type Turn,
 } from "@/lib/api";
 import { VoiceIO } from "@/lib/audio";
@@ -57,7 +57,12 @@ export default function CallPage({ params }: { params: { id: string } }) {
 
   // Scroll the transcript box only (scrollIntoView would also scroll the page and hide Anvaya's question).
   useEffect(() => { const el = log.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }, [lines]);
-  useEffect(() => () => { active.current = false; voice.current?.close(); }, []);
+  // Closing, reloading or leaving this page mid-call hangs up, so the patient can be rung again.
+  useEffect(() => {
+    const leave = () => { if (active.current && callId.current) abandonCall(callId.current); };
+    window.addEventListener("pagehide", leave);
+    return () => { window.removeEventListener("pagehide", leave); leave(); active.current = false; voice.current?.close(); };
+  }, []);
 
   const ensureVoice = async () => {
     if (!voice.current) {
@@ -92,15 +97,20 @@ export default function CallPage({ params }: { params: { id: string } }) {
         setCurrent(turn);
         setLines((l) => [...l, { speaker: "anvaya", text: turn.line, text_en: turn.line_en, provider: turn.tts_provider }]);
         setMode("speaking");
-        ({ bargedIn } = await v.play(turn.audio_b64, turn.line, lang));
+        // The goodbye cannot be interrupted: a stray sound would cut it off and end the call mid-sentence.
+        ({ bargedIn } = await v.play(turn.audio_b64, turn.line, lang, { bargeIn: !turn.ended }));
       }
       if (!alive()) return;
-      if (turn.ended) { setPhase("ended"); active.current = false; return; }
+      if (turn.ended) {
+        await new Promise((r) => setTimeout(r, 1500)); // a short breath after "Namaste" before the call screen goes
+        if (!alive()) return;
+        setPhase("ended"); active.current = false; return;
+      }
       setMode("listening");
       let next: Turn | null = null;
       try {
         if (serverStt.current) {
-          const r = await v.listen();
+          const r = await v.listen(turn.pause_ms);
           if (!alive()) return;
           setMode("thinking");
           if (r.kind === "speech") {
@@ -119,7 +129,7 @@ export default function CallPage({ params }: { params: { id: string } }) {
                 if (!watch.didResume()) { watch.stop(); next = out.t; break; }
                 v.stopPlayback();
                 setMode("listening");
-                const more = await v.listen();
+                const more = await v.listen(turn.pause_ms);
                 if (!alive()) return;
                 await sent.catch(() => null);   // the first half must be on the server before we amend it
                 setMode("thinking");

@@ -19,14 +19,24 @@ log = logging.getLogger("anvaya.nlu")
 
 EXPECT_HELP = {
     "yes_no": "Patient answers a yes/no question. intent: yes | no | later (wants to talk later) | concern | off_topic | unclear.",
-    "confirm": "Patient confirms a read-back. intent: yes | no | number (they say a different number, put it in value) | correction | unclear.",
     "dose": ("Patient says whether they took the CURRENT medicine. intent: taken | not_taken | partial | pending (will take now) | "
              "correction (changes an earlier answer about a medicine; set medicine_id and status) | concern | off_topic | unclear. "
-             "status: taken | missed | partial | pending | unclear."),
-    "reason": "Patient explains why a dose was missed. intent: reason. reason: forgot | side_effect | ran_out | felt_fine | other. Put side-effect symptoms in symptoms (English, snake_case e.g. dizziness, nausea).",
+             "status: taken | missed | partial | pending | unclear. "
+             "reason: set ONLY if this sentence itself says why it was not taken. A bare no / 'nahi li' / 'not taken' "
+             "gives no why: reason null. Never guess forgot or felt_fine."),
+    "reason": ("Patient explains why a dose was missed. intent: reason | off_topic | unclear. reason: forgot (includes 'yaad nahi raha') | "
+               "side_effect (taking it causes trouble) | ran_out | felt_fine | other (a clear cause not listed: fasting, travelling, cost, hard to swallow) | "
+               "refused (does not want to take it and gives no other cause) | vague (no real cause: 'bas aise hi', 'pata nahi', a bare yes or no). "
+               "If they talk about something that is not why it was missed, intent off_topic. "
+               "Put side-effect symptoms in symptoms (English, snake_case e.g. dizziness, nausea)."),
+    "same_reason": ("Patient is asked whether this medicine was missed for the same reason as the previous one. intent: yes | no | off_topic | unclear. "
+                    "'haan', 'wahi baat', 'same' name no new reason: intent yes, reason null. "
+                    "Only if they name a different cause, set reason: forgot | side_effect | ran_out | felt_fine | other | refused."),
+    "emergency": ("Patient was just asked whether an emergency symptom is happening RIGHT NOW. intent: yes | no | unclear. "
+                  "no ONLY if they clearly say it is not happening now (including 'it was before, fine now' or 'it is my knee, "
+                  "not my chest'). 'it has not stopped', 'a little', 'I don't know' or asking what you said are yes or unclear."),
     "since": "Patient says since when a symptom started. intent: reason. Put the duration in short English in extra (e.g. '2 days').",
     "wellbeing": "Patient describes sleep/appetite/energy. intent: wellbeing. wellbeing_ok: true if fine, false otherwise. Add symptoms if any.",
-    "number": "Patient says a count of tablets. intent: number, value = the number. If they say they don't know / can't count / will check later, intent dont_know. If you can't tell, intent unclear.",
     "concern": "Patient describes a health concern. intent: concern (or no if they have nothing more to say). List symptoms in English snake_case.",
 }
 
@@ -52,38 +62,17 @@ Rules:
 - Emergency symptoms are chest_pain, breathlessness, fainting, confusion, blood_in_cough: include one ONLY if the patient
   described it, and put the exact words they used for it in evidence (copied from their sentence).
 - value: any number spoken (tablet count, sugar or BP reading), as a number.
-{_ack_rule(ctx)}Patient said: "{text}"
+{_extra_rule()}Patient said: "{text}"
 """
 
 
-ACK_EXPECT = {"reason", "wellbeing", "concern"}
-ACK_SCRIPT = {"hi": "Roman-script Hindi (Hinglish), e.g. 'Achha, aaj bhookh kam lagi.'",
-              "mr": "Roman-script Marathi, e.g. 'Achha, aaj bhook kami laagli.'",
-              "ta": "Tamil script, e.g. 'சரி, இன்னைக்கு பசி கம்மியா இருக்கு.'",
-              "en": "simple English, e.g. 'I see, you had less appetite today.'"}
-
-
-def _ack_rule(ctx: NLUContext) -> str:
-    extra = ("- extra: ONLY if the patient said something health-related BEYOND answering the question (a symptom, pain, "
+def _extra_rule() -> str:
+    return ("- extra: ONLY if the patient said something health-related BEYOND answering the question (a symptom, pain, "
              "medicine, sleep, food, mood or a health worry), a short English note of just that part. Anything unrelated "
              "to health (family news, TV, weather, gossip) is NOT extra: null. If the whole answer is unrelated to "
              "health, intent off_topic.\n"
              "- extra_topic: if extra is set, pick ONE: symptom, pain, medicine, sleep, food, mood, health_other — or "
              "not_health for family news, weather, TV, visitors, money, gossip.\n")
-    if ctx.expect not in ACK_EXPECT:
-        return extra + (f"- ack: ONLY if extra_topic is a health topic (not not_health): one short warm sentence acknowledging that extra part, in "
-                        f"{ACK_SCRIPT.get(ctx.language, ACK_SCRIPT['hi'])}; same rules as a kind woman speaking to an elder "
-                        "with 'aap' (never beta/beti): max 12 words, no question, no advice or reassurance, no medicine, "
-                        "dose, number, test, doctor or disease; may say she will tell their family. Otherwise null. "
-                        "\n")
-    return extra + (f"- ack: what Anvaya (a kind woman; use feminine verb forms) says back first, in {ACK_SCRIPT.get(ctx.language, ACK_SCRIPT['hi'])} "
-            "ONE short warm sentence, max 12 words: reflect what they said and add a little empathy "
-            "(e.g. 'Achha, aaj bhookh kam lagi, samajh sakti hoon.' or 'Yeh sunke bura laga.'). Speak to an elder "
-            "respectfully with 'aap' — never call them beta/beti, even if they call you that. "
-            "It must NOT ask a question, give any advice or reassurance, mention any medicine, dose, number, test, doctor "
-            "or disease. It may say she will tell their family. If they only said they are fine, ack is null. "
-            "\n")
-
 
 
 LIVE_SCHEMA_FIELDS = list(NLUCore.model_fields)  # no translations during the call: they're filled in afterwards
