@@ -1,7 +1,10 @@
 """classify(): the LLM chain first; the offline keyword classifier only when no LLM answered at all.
 Red-flag detection is always unioned in from keywords — it never depends on the LLM."""
+import contextvars
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeout
 
 from pydantic import ValidationError
 
@@ -9,6 +12,7 @@ from app.config import settings
 from app.engine import keywords as kw
 from app.engine import offline_nlu
 from app.providers import ProviderError, gemini, llm
+from app.services import timing
 from app.schemas import NLUContext, NLUCore, NLUResult
 
 log = logging.getLogger("anvaya.nlu")
@@ -128,22 +132,44 @@ def _understand(text: str, ctx: NLUContext) -> NLUResult | None:
             if name == "openai" and settings.openai_escalation_model:
                 attempts.append((name, settings.openai_escalation_model))  # stronger OpenAI model before others
         started = time.monotonic()
-        for i, (name, model) in enumerate(attempts):
-            if i and time.monotonic() - started > settings.nlu_budget_s:
-                log.info("nlu: time budget spent, not asking %s", name)
-                break
+
+        def ask(name: str, model: str | None) -> NLUResult | None:
             try:
                 kw_ = {"model": model} if model else {}
                 # Gemini's API rejects deadlines under 10 s
                 timeout = settings.nlu_timeout_s if name == "openai" else 10.0
                 if name == "ollama":  # local model: only what is left of the budget (it can take 8-10 s)
                     timeout = max(1.0, settings.nlu_budget_s - (time.monotonic() - started))
-                data = llm.module(name).generate_json(prompt, NLUCore, timeout=timeout, **kw_)
+                with timing.call(f"nlu:{model or name}"):
+                    data = llm.module(name).generate_json(prompt, NLUCore, timeout=timeout, **kw_)
                 if isinstance(data, dict) and data.get("confidence") is None:
                     data["confidence"] = 0.7
-                r = NLUResult.model_validate(data)
+                return NLUResult.model_validate(data)
             except (ProviderError, ValidationError, TypeError, ValueError) as e:
                 log.info("nlu: %s failed, trying next: %s", name, e)
+                return None
+
+        # The stronger OpenAI model is asked AT THE SAME TIME as nano (not after it): when nano is unsure its
+        # answer is then already on the way, saving a whole model round trip (~1.3 s) on exactly those turns.
+        # A confident nano answer is used at once; the other reply is simply ignored.
+        escalation = None
+        if len(attempts) > 1 and attempts[0][0] == attempts[1][0] == "openai":
+            pool = ThreadPoolExecutor(max_workers=1)
+            escalation = pool.submit(contextvars.copy_context().run, ask, *attempts[1])
+            pool.shutdown(wait=False)
+        for i, (name, model) in enumerate(attempts):
+            if i and time.monotonic() - started > settings.nlu_budget_s:
+                log.info("nlu: time budget spent, not asking %s", name)
+                break
+            if i == 1 and escalation is not None:
+                try:
+                    r = escalation.result(timeout=max(0.1, settings.nlu_budget_s - (time.monotonic() - started)))
+                except FuturesTimeout:
+                    log.info("nlu: time budget spent waiting for %s", model)
+                    break
+            else:
+                r = ask(name, model)
+            if r is None:
                 continue
             if best is None or r.confidence > best.confidence:
                 best = r

@@ -27,6 +27,9 @@ if settings.database_url.startswith("sqlite"):
     if settings.database_url == "sqlite://":
         _kw["poolclass"] = StaticPool
 engine = create_engine(DATABASE_URL, pool_pre_ping=True, **_kw)
+from app.services import timing as _timing  # noqa: E402
+
+_timing.install_db()
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 

@@ -7,6 +7,7 @@ import os
 
 from app.config import settings
 from app.providers import ProviderError, gemini, openai_api, sarvam
+from app.services import timing
 
 log = logging.getLogger("anvaya.speech")
 MODULES = {"sarvam": sarvam, "gemini": gemini, "openai": openai_api}
@@ -33,7 +34,8 @@ def stt(wav: bytes, language: str, hints: list[str], conversation=None, call_id=
     # model is exactly how an invented "haan le li" would get in.
     for name in stt_providers():
         try:
-            return MODULES[name].transcribe(wav, language, hints), name
+            with timing.call(f"stt:{name}"):
+                return MODULES[name].transcribe(wav, language, hints), name
         except ProviderError as e:
             log.warning("%s STT failed, trying next: %s", name, e)
     raise ProviderError("no_server_stt")
@@ -55,7 +57,8 @@ def tts(text: str, language: str, fmt: str = "wav") -> tuple[str | None, str | N
             if os.path.exists(path):
                 with open(path, "rb") as f:
                     return base64.b64encode(f.read()).decode(), name
-            data = MODULES[name].tts(text, language)
+            with timing.call(f"tts:{name}"):
+                data = MODULES[name].tts(text, language)
             if fmt == "ulaw8k":
                 from app.services import phone_audio
                 try:

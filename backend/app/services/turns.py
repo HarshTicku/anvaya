@@ -11,7 +11,7 @@ from app.engine.call_engine import CallEngine
 from app.models import Call, Patient
 from app.providers import speech
 from app.schemas import TurnOut
-from app.services import translate_later, undo
+from app.services import timing, translate_later, undo
 
 log = logging.getLogger("anvaya.turns")
 
@@ -30,6 +30,18 @@ def _finalize(turn: TurnOut, fmt: str) -> TurnOut:
 
 
 def start_call_turn(db: Session, call: Call, *, tts_format: str = "wav") -> TurnOut:
+    tm = timing.start()
+    t0 = time.perf_counter()
+    try:
+        turn = _start_call_turn(db, call, tts_format)
+    finally:
+        timing.stop()
+    tm["total"] = _ms(t0)
+    turn.timings = tm
+    return turn
+
+
+def _start_call_turn(db: Session, call: Call, tts_format: str) -> TurnOut:
     # One conversation at a time: any other call still ringing for this patient is now moot.
     for other in db.query(Call).filter(Call.patient_id == call.patient_id, Call.status == "ringing", Call.id != call.id):
         other.status, other.outcome, other.ended_at = "completed", "superseded", clock.now()
@@ -40,6 +52,21 @@ def start_call_turn(db: Session, call: Call, *, tts_format: str = "wav") -> Turn
 def run_turn(db: Session, call: Call, *, wav: bytes | None = None, text: str | None = None,
              stt_provider: str | None = None, event: str = "speech", speech_score: float | None = None,
              amend: bool = False, tts_format: str = "wav") -> TurnOut:
+    tm = timing.start()
+    t0 = time.perf_counter()
+    try:
+        turn = _run_turn(db, call, wav, text, stt_provider, event, speech_score, amend, tts_format)
+    finally:
+        timing.stop()
+    tm["total"] = _ms(t0)
+    turn.timings = tm
+    if settings.turn_log:
+        log.info("turn call=%s event=%s %s", call.id, event,
+                 " ".join(f"{k}={v}" for k, v in tm.items() if k != "calls") + " | " + " ".join(tm["calls"]))
+    return turn
+
+
+def _run_turn(db, call, wav, text, stt_provider, event, speech_score, amend, tts_format) -> TurnOut:
     from app.routers import call_audio
     if amend:
         # The patient kept talking after a pause: this audio is their WHOLE sentence. Revert what the
@@ -49,7 +76,7 @@ def run_turn(db: Session, call: Call, *, wav: bytes | None = None, text: str | N
         raise CallNotActive()
     t0 = time.perf_counter()
     patient_text, provider, conf = call_audio.resolve_text(db, call, wav, text, stt_provider, event)
-    stt_ms = _ms(t0)
+    timing.add("stt", _ms(t0))
     confirmed_speech = speech_score is not None and speech_score >= 0.6
     if wav is not None and event == "speech" and not confirmed_speech and not re.search(r"\w", patient_text or ""):
         # STT heard no words (cough, fan, door): don't answer, don't log — just keep listening.
@@ -64,9 +91,8 @@ def run_turn(db: Session, call: Call, *, wav: bytes | None = None, text: str | N
     if patient_text:
         translate_later.schedule(call.id)
     t.patient_text, t.stt_provider = patient_text, provider
-    understand_ms = _ms(t1)
+    timing.add("understand", _ms(t1))
     t2 = time.perf_counter()
     _finalize(t, tts_format)
-    if settings.turn_log:
-        log.info("turn call=%s event=%s stt=%dms understand=%dms tts=%dms", call.id, event, stt_ms, understand_ms, _ms(t2))
+    timing.add("tts", _ms(t2))
     return t

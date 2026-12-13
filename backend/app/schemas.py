@@ -113,6 +113,7 @@ class TurnOut(BaseModel):
     patient_text: str | None = None
     stt_provider: str | None = None
     outcome: str | None = None
+    timings: dict | None = None  # where this turn's time went (ms): stt / understand / tts / db / each AI call
 
 
 # ---------- Family voice assistant ----------
