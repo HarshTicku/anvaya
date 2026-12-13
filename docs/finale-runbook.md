@@ -11,12 +11,16 @@ Placeholders only: write real numbers on paper, never in this file. Patient phon
 - [ ] `GET <PUBLIC_API_URL>/health/providers` shows `telephony: true`, `whatsapp: true`, `public_url` set, `signature_check: true`, `twilio_fake: false`, an empty `warnings` list, and the expected `stt` / `tts` / `nlu`. `signature_check` must be `true` for a public URL (otherwise webhooks and the media stream are open to anyone).
 - [ ] Fallback: if every phone stream is rejected after setting `TWILIO_AUTH_TOKEN`, unset `TWILIO_AUTH_TOKEN` and redeploy (the signature check on the WebSocket handshake is unverified against real Twilio).
 - [ ] Kamla is on **Real phone** (patient settings), her number is the stage SIM.
-- [ ] Call time is set **two minutes ahead** of the planned start; the scheduler then rings by itself.
+- [ ] Render env: `WELLBEING_EVERY_CALL=true` (otherwise an *evening* call skips sleep and appetite and ends after Metformin; "Ring now" after 15:00 IST starts an evening call).
+- [ ] Render env: `DAILY_DIAL_CAP=50` (the default 12 counts today's rehearsals and retries; the finale call would be refused with `dial_cap`). `ALLOWED_DIAL_PREFIXES` stays `+91`.
+- [ ] **No deploys in the last 30 minutes** (a restart drops a live call and empties the voice cache).
+- [ ] Open `/dashboard` at T-15 min and **keep the tab open**: its polling keeps the free Render instance (and its scheduler) awake. Make one throwaway browser call to fill the voice cache.
+- [ ] Kamla's **morning** call time is set **two minutes ahead** of the planned start; the scheduler then rings by itself. Treat **Ring now** as the main path, the scheduler as a bonus.
 - [ ] Phone volume up, speakerphone on, do-not-disturb off, test call answered once.
 
 ## Demo lines (Hindi, Kamla)
 
-Same script as the README demo. After she picks up, say in order:
+Same script as the README demo. **Pick up and stay silent until Anvaya speaks** (a "Hello?" said before the greeting is now ignored, but waiting is still cleaner). Then say in order:
 
 1. "Haan bolo"
 2. "Haan le li" (Metformin)
@@ -25,12 +29,9 @@ Same script as the README demo. After she picks up, say in order:
 5. "Do din se"
 6. "Haan le li" (Thyroxine)
 7. "Theek" (sleep)
-8. "Theek" (appetite)
-9. "Chaar" (Amlodipine tablets left)
-10. "Haan"
-11. "Haan"
+8. "Theek" (appetite) → Anvaya says goodbye. (There is no stock question any more: low Amlodipine stock goes straight to a family alert.)
 
-Red-flag moment: during a call say "Seene mein dard ho raha hai". Expect the WhatsApp alert and Rohan's phone ringing with the urgent message, and the URGENT alert on the dashboard.
+Red-flag moment: during a call say "Seene mein dard ho raha hai". **Anvaya first asks whether it is happening right now: answer "Haan"** (silence also counts as yes). Then expect the WhatsApp alert and Rohan's phone ringing with the urgent message, and the URGENT alert on the dashboard.
 
 ## Fallbacks (in order)
 

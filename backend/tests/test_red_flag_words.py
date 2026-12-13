@@ -62,3 +62,11 @@ def test_heart_medicine_talk_is_not_an_emergency(said):
 ])
 def test_review_gaps_in_readings(said, flag):
     assert kw.reading_out_of_limits(said, None, {}) == flag
+
+
+def test_llm_note_for_the_family_has_no_links_and_is_bounded():
+    from app.engine.call_engine import NOTE_MAX, safe_note
+    assert safe_note("knee pain, see https://evil.example/x and www.spam.in now") == "knee pain, see and now"
+    long = safe_note("dard " * 200)
+    assert len(long) <= NOTE_MAX and long.endswith("…")
+    assert safe_note("ghutne mein dard") == "ghutne mein dard"

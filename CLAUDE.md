@@ -22,7 +22,7 @@ Anvaya is a voice companion that calls older patients about their medicines, rec
 ```bash
 # backend
 cd backend && uv venv -p 3.12 .venv && uv pip install -p .venv -r requirements.txt
-.venv/bin/pytest -q                      # ~230 tests, <10 s, no API keys or credits used
+.venv/bin/pytest -q                      # ~430 tests, <10 s, no API keys or credits used
 .venv/bin/python -m eval.run_nlu --set heldout   # accuracy eval, offline, free (--llm openai needs --allow-paid)
 .venv/bin/uvicorn app.main:app --reload  # SQLite unless DATABASE_URL is set
 
@@ -35,7 +35,7 @@ docker compose up --build
 
 ## Rules every change must keep
 
-1. **The engine picks every line Anvaya speaks.** The LLM only classifies answers. Never let LLM output reach the patient as free speech, except through the strict guard in `engine/ack.py`.
+1. **The engine picks every line Anvaya speaks.** The LLM only classifies answers. Never let LLM output reach the patient as free speech. Spoken lines are fixed templates in `app/locales/<code>.yaml`; acknowledgements come from the fixed `acks` table.
 2. **Never diagnose, change a dose, or tell a patient a symptom is fine.**
 3. **The red-flag check is a fixed rule** (`keywords.py` plus the reading limits). It must not depend on an LLM being up.
 4. **Unsure means "unclear", never a guess.** Below confidence 0.6, re-ask once, then save `unclear` and tell the family.

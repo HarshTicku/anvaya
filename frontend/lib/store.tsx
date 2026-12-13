@@ -2,7 +2,7 @@
 // Shared state for every page in the app shell: patients, alerts and the selected patient's history,
 // refreshed every 5 s. The selected patient is remembered across pages (and reloads).
 import { AnimatePresence } from "framer-motion";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import MedicineEditor from "@/components/MedicineEditor";
 import Assistant, { type AssistantRequest } from "@/components/voice/Assistant";
 import {
@@ -56,9 +56,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const setPid = useCallback((id: number) => { setPidState(id); localStorage.setItem(KEY, String(id)); }, []);
 
+  // One poll at a time: while the backend wakes (or is slow) ticks would otherwise pile up and land out of order.
+  const polling = useRef(false);
   const refresh = useCallback(() => {
-    getPatients().then((ps) => { setPatients(ps); setOffline(false); }).catch(() => setOffline(true)).finally(() => setLoaded(true));
-    getAlerts().then(setAlerts).catch(() => {});
+    if (polling.current) return;
+    polling.current = true;
+    Promise.allSettled([
+      getPatients().then((ps) => { setPatients(ps); setOffline(false); }).catch(() => setOffline(true)).finally(() => setLoaded(true)),
+      getAlerts().then(setAlerts).catch(() => {}),
+    ]).finally(() => { polling.current = false; });
     setTick((t) => t + 1);
   }, []);
   useEffect(() => {

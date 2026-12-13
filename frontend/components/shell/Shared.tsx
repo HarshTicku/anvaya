@@ -3,6 +3,7 @@ import { AnimatePresence, motion, type Variants } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import Icon from "@/components/Icon";
 import { useApp } from "@/lib/store";
 
@@ -50,12 +51,22 @@ export function PageHeader({ eyebrow, title, sub, children }: { eyebrow: string;
 
 /** Shown while the first data loads, or when the API can't be reached. */
 export function Waiting() {
-  const { offline } = useApp();
+  const { offline, loaded, patients } = useApp();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(t);
+  }, []);
+  const empty = loaded && !offline && patients.length === 0;
+  const text = offline ? "Can't reach the Anvaya API. It may be waking up: retrying every few seconds."
+    : empty ? "No patients yet. Seed the demo data on the backend."
+    : slow ? "Waking up the server… (free hosting sleeps when idle, this takes up to a minute)"
+    : "Loading…";
   return (
     <div className="grid min-h-[70vh] place-items-center p-8 text-center">
       <div>
         <Image src={offline ? "/3d/telephone_receiver.png" : "/3d/sparkles.png"} alt="" width={64} height={64} className="mx-auto animate-float" />
-        <p className="mt-4 text-sm text-zinc-500">{offline ? "Can't reach the Anvaya API. Is the backend running?" : "Loading…"}</p>
+        <p className={`mx-auto mt-4 max-w-md ${slow || offline || empty ? "text-lg text-zinc-700" : "text-sm text-zinc-500"}`}>{text}</p>
       </div>
     </div>
   );

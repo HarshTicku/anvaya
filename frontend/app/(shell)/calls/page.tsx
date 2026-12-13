@@ -53,7 +53,10 @@ function CallItem({ c }: { c: CallRow }) {
 /** When Anvaya calls, what she asks about, and what happened on each call. */
 export default function CallsPage() {
   const { p, calls, edit } = useApp();
-  const [rang, setRang] = useState(false);
+  const [rang, setRang] = useState<boolean | "failed">(false);
+  const after = (pr: Promise<unknown>) => pr
+    .then(() => { setRang(true); setTimeout(() => setRang(false), 8000); })
+    .catch(() => { setRang("failed"); setTimeout(() => setRang(false), 6000); });
   if (!p) return <Waiting />;
   const scheduled = calls.filter((c) => c.status === "scheduled");
   const history = calls.filter((c) => c.status !== "scheduled");
@@ -81,7 +84,7 @@ export default function CallsPage() {
             <Image src="/3d/telephone_receiver.png" alt="" width={72} height={72} className="animate-float drop-shadow-2xl" />
           </div>
           <div className="relative mt-6 flex flex-wrap gap-2">
-            <button onClick={() => ring(p.id).then(() => setRang(true))} className="btn-lime"><Icon name="phone" size={14} />{rang ? "Ringing…" : "Ring now"}</button>
+            <button onClick={() => after(ring(p.id))} className="btn-lime"><Icon name="phone" size={14} />{rang === "failed" ? "Couldn't ring, try again" : rang ? "Ringing…" : "Ring now"}</button>
             <Link href={`/call/${p.id}`} className="inline-flex h-9 items-center rounded-full bg-white/10 px-4 text-[13px] font-semibold transition-colors hover:bg-white/20">Their phone</Link>
             <Link href={`/live/${p.id}`} className="inline-flex h-9 items-center rounded-full bg-white/10 px-4 text-[13px] font-semibold transition-colors hover:bg-white/20">Projector view</Link>
           </div>
@@ -91,7 +94,7 @@ export default function CallsPage() {
                 <li key={c.id} className="flex items-center gap-3 rounded-2xl bg-white/10 px-4 py-2.5 text-[13px]">
                   <Icon name="refresh" size={14} className="text-brand-300" />
                   Retry #{c.attempt} ({c.slot}) at <span className="tabular-nums">{c.scheduled_at ? new Date(c.scheduled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span>
-                  <button onClick={() => retryNow(c.id).then(() => setRang(true))} className="ml-auto rounded-full bg-white px-3 py-1 text-[12px] font-bold text-ink">Retry now</button>
+                  <button onClick={() => after(retryNow(c.id))} className="ml-auto rounded-full bg-white px-3 py-1 text-[12px] font-bold text-ink">Retry now</button>
                 </li>
               ))}
             </ul>

@@ -33,8 +33,15 @@ export type CallRow = {
 export type TimelineDay = { date: string; symptoms: { name: string; kind: string; quote: string | null; quote_en: string | null }[]; doses: Record<string, number> };
 export type Providers = { stt: string[]; tts: string; nlu: string };
 
+// Reads give up after 15 s (a sleeping free-tier backend otherwise leaves the page hanging with no error).
+// Writes and call turns keep no limit: speech and understanding can legitimately take a while.
+const READ_TIMEOUT_MS = 15000;
+
 async function j<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(API + path, { cache: "no-store", ...init });
+  const isRead = !init?.method || init.method === "GET";
+  const signal = init?.signal ?? (isRead && typeof AbortSignal !== "undefined" && "timeout" in AbortSignal
+    ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined);
+  const r = await fetch(API + path, { cache: "no-store", ...init, signal });
   if (!r.ok) {
     const err = new Error(`${r.status}`) as Error & { status?: number; detail?: string };
     err.status = r.status;

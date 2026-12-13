@@ -174,6 +174,7 @@ export default function CallPage({ params }: { params: { id: string } }) {
   const begin = async (fn: () => Promise<{ call_id: number; turn: Turn }>) => {
     setError(null);
     setLines([]);
+    setCurrent(null);  // a second call must not show the last call's final line
     setPhase("connecting");
     try {
       await ensureVoice();
