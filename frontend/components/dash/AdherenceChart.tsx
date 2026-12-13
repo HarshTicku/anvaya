@@ -53,12 +53,12 @@ export default function AdherenceChart({ days, badge }: { days: TimelineDay[]; b
                   <stop offset="100%" stopColor="#8fd14f" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid vertical={false} strokeDasharray="4 6" stroke="#e4e7e1" />
-              <XAxis dataKey="day" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "#9aa39b" }} />
-              <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "#9aa39b" }} />
-              <Tooltip content={<Tip />} cursor={{ stroke: "#1f2a22", strokeWidth: 1, strokeDasharray: "3 3" }} />
+              <CartesianGrid vertical={false} strokeDasharray="4 6" stroke="var(--chart-grid)" />
+              <XAxis dataKey="day" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--chart-tick)" }} />
+              <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--chart-tick)" }} />
+              <Tooltip content={<Tip />} cursor={{ stroke: "rgb(var(--c-ink))", strokeWidth: 1, strokeDasharray: "3 3" }} />
               <Area type="monotone" dataKey="pct" stroke="#76bd34" strokeWidth={3} fill="url(#lime)" animationDuration={900}
-                dot={{ r: 0 }} activeDot={{ r: 6, fill: "#1f2a22", stroke: "#fff", strokeWidth: 3 }} />
+                dot={{ r: 0 }} activeDot={{ r: 6, fill: "rgb(var(--c-ink))", stroke: "rgb(var(--c-white))", strokeWidth: 3 }} />
             </AreaChart>
           </ResponsiveContainer>
         ) : <div className="grid h-full place-items-center text-sm text-zinc-400">Not enough calls yet.</div>}
