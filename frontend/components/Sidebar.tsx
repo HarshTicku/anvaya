@@ -138,7 +138,7 @@ export default function Sidebar() {
                   )}
                   {active && (
                     <motion.span layoutId="nav-bar" transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                      className="absolute right-0 top-1/2 h-8 w-1 -translate-y-1/2 rounded-l-full bg-ink dark:bg-brand dark:shadow-[0_0_14px_2px_rgba(143,209,79,0.6)]" />
+                      className="absolute inset-y-0 right-0 my-auto h-8 w-1 rounded-l-full bg-ink dark:bg-brand dark:shadow-[0_0_14px_2px_rgba(143,209,79,0.6)]" />
                   )}
                   <span className={`relative transition-transform group-hover:scale-110 ${active ? "text-ink dark:text-brand" : "text-ink/60 group-hover:text-ink dark:text-white/45 dark:group-hover:text-white"}`}>
                     {it.icon}
